@@ -275,6 +275,28 @@ async function api(a,o={},n=0){
  if(!j.ok){const e=Error(j.err||'Gagal');e.code=j.code;if(j.code==='auth')setSes(null);throw e}
  DB.lat=Math.round(performance.now()-t0);return j}
 
+/* ---------- unggah file besar ---------- */
+let pv1=null; // salinan halaman 1 saja: pratinjau stempel dan thumbnail tidak perlu mem-parse PDF besar berulang kali
+async function onePage(u8){const src=await PDFLib.PDFDocument.load(u8,{ignoreEncryption:true});if(src.isEncrypted)throw Error('PDF terenkripsi');
+ const d=await PDFLib.PDFDocument.create(),[p]=await d.copyPages(src,[0]);d.addPage(p);
+ const a=src.getPage(0),c=d.getPage(0),sa=a.getSize(),sc=c.getSize();
+ if(a.getRotation().angle!==c.getRotation().angle||Math.abs(sa.width-sc.width)>.5||Math.abs(sa.height-sc.height)>.5)throw Error('salinan halaman tidak identik');
+ return d.save()}
+// base64 lewat FileReader (native, di luar thread utama): jauh lebih cepat daripada String.fromCharCode + btoa untuk file puluhan MB
+const b64a=u=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>no(Error('Gagal membaca file'));r.readAsDataURL(new Blob([u]))});
+// kirim 'save' lewat XHR agar persentase unggah nyata bisa ditampilkan; body dibangun sebagai Blob (tanpa menyalin string base64 besar lagi)
+function apiUp(a,o,on){return new Promise((ok,no)=>{
+ if(!/^https:/.test(API_URL))return no(Error('API_URL belum diisi di kode HTML'));
+ const pdf=o.pdf,rest={a,t:ses?ses.t:'',...o};delete rest.pdf;
+ const body=new Blob([JSON.stringify(rest).slice(0,-1)+',"pdf":"',pdf,'"}'],{type:'text/plain;charset=utf-8'}),x=new XMLHttpRequest();
+ x.open('POST',API_URL);x.timeout=900000;x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
+ x.upload.onprogress=e=>{if(e.lengthComputable&&on)on(e.loaded,e.total,false)};x.upload.onload=()=>{if(on)on(1,1,true)};
+ x.onload=()=>{let j;try{j=JSON.parse(x.responseText)}catch(e){return no(Error('Respons server tidak valid. Pastikan deployment Apps Script: Jalankan sebagai "Saya", Akses "Siapa saja", lalu Deploy versi baru.'))}
+  if(!j.ok){const e=Error(j.err||'Gagal');e.code=j.code;if(j.code==='auth')setSes(null);return no(e)}ok(j)};
+ x.onerror=()=>no(Error('Tidak bisa terhubung ke server. Periksa internet dan pastikan deployment Apps Script berakses "Siapa saja".'));
+ x.ontimeout=()=>no(Error('Waktu habis (15 menit). Coba lagi atau gunakan PDF yang lebih kecil.'));
+ x.send(body)})}
+
 /* ---------- sesi login ---------- */
 try{const s=JSON.parse(SSg('kg_ses')||'null');if(s&&s.exp>Date.now())ses=s}catch(e){}
 function setSes(s){ses=s;SSs('kg_ses',s?JSON.stringify(s):null);paintSes()}
@@ -569,18 +591,18 @@ function sugg(){const l=by_no($('#no').value.trim()),h=$('#hint');if(!l.length){
 let pvT=0,pvN=0;
 function queuePv(){clearTimeout(pvT);pvT=setTimeout(renderPv,450)}
 async function renderPv(){if(!bytes||!isEng())return;const n=++pvN;
- try{const g=i=>$('#'+i).value.trim(),out=await stamp({no:g('no')||'NO-GAMBAR',rev:g('rev')||'0',date:today(),by:ses.n,pages:'1',diag:'0',base:g('base')||here(),id:'PREVIEW'},{who:ses.n,src:bytes,preview:true,first:true});
+ try{const g=i=>$('#'+i).value.trim(),out=await stamp({no:g('no')||'NO-GAMBAR',rev:g('rev')||'0',date:today(),by:ses.n,pages:'1',diag:'0',base:g('base')||here(),id:'PREVIEW'},{who:ses.n,src:pv1||bytes,preview:true,first:true});
   if(n!==pvN)return;const pg=await(await pdfjsLib.getDocument({data:out.slice(0)}).promise).getPage(1),box=$('#stage'),cw=Math.min(1100,Math.max(280,($('#s-up').clientWidth||900)-48)),v0=pg.getViewport({scale:1}),dpr=Math.min(devicePixelRatio||1,2),v=pg.getViewport({scale:cw/v0.width*dpr}),cv=$('#cv');
   cv.width=v.width;cv.height=v.height;cv.style.width=v.width/dpr+'px';await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;box.hidden=false;$('#pvn').hidden=true}
  catch(e){$('#pvn').hidden=false;$('#pvn').textContent='Pratinjau tidak dapat dibuat: '+e.message}}
 $('#rev').addEventListener('input',queuePv);$('#base').addEventListener('input',queuePv);$('#no').oninput=()=>{sugg();queuePv()};
-$('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;bytes=new Uint8Array(await f.arrayBuffer());$('#fn').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' MB'+(f.size>12e6?' · file besar, unggah bisa lama':'');
+$('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;bytes=new Uint8Array(await f.arrayBuffer());pv1=null;$('#fn').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' MB'+(f.size>12e6?' · file besar, unggah bisa lama':'');
  const mm=f.name.replace(/\.pdf$/i,'').match(/^(.*?)[\s_-]*rev[\s_-]*([A-Za-z0-9]+)$/i);if(!$('#no').value)$('#no').value=(mm?mm[1]:f.name.replace(/\.pdf$/i,'')).trim();if(mm&&$('#rev').value==='0')$('#rev').value=mm[2];sugg();
  try{const p=(await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:true})).getPage(0);({width:pw,height:ph}=p.getSize());const r=((p.getRotation().angle%360)+360)%360;if(r===90||r===270)[pw,ph]=[ph,pw]}catch(x){bytes=null;return toast('PDF tidak bisa dibaca',1)}
  const a3=[[841.9,1190.5],[1190.5,841.9]].some(([w,h])=>Math.abs(w-pw)<8&&Math.abs(h-ph)<8);
  $('#warn').textContent=a3?'Ukuran A3':'Ukuran '+Math.round(pw/2.835)+' × '+Math.round(ph/2.835)+' mm, bukan A3';
  if(!$('#title').value)$('#title').value=f.name.replace(/\.pdf$/i,'');
- $('#pvn').hidden=false;$('#pvn').textContent='Membuat pratinjau';renderPv()};
+ $('#pvn').hidden=false;$('#pvn').textContent='Membuat pratinjau';try{pv1=await onePage(bytes)}catch(x){pv1=null}renderPv()};
 const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f){const t=new DataTransfer();t.items.add(f);$('#f').files=t.files;$('#f').dispatchEvent(new Event('change'))}});
 $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF terlebih dahulu.',1);if(!await need('eng'))return;const g=i=>$('#'+i).value.trim();
@@ -589,11 +611,17 @@ $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF terlebih dah
  const a=by_no(g('no')).find(x=>x.status==='aktif');if(a&&!confirm('Rev '+a.rev+' akan menjadi Superseded dan Rev '+(g('rev')||'0')+' langsung berlaku. Lanjutkan?'))return;
  const bt=$('#save');bt.disabled=true;bt.textContent='Menyimpan';
  try{LSs('base',g('base'));
- $('#prog').hidden=false;const mb=(bytes.length/1048576).toFixed(1),t0=Date.now(),pr=()=>{$('#pp').textContent='Mengunggah ('+mb+' MB) '+Math.round((Date.now()-t0)/1000)+' dtk'};$('#pbi').className='ind';pr();window.iv0=setInterval(pr,1000);
- let img='';try{img=await thumb(bytes)}catch(e){}
- const r=await api('save',{pdf:b64(bytes),img,doc:{no:g('no'),title:g('title'),rev:g('rev')||'0',proj:g('proj'),note:g('note'),base:g('base').split(/[?#]/)[0],pages:$('#pg').value,diag:'0'}});
- toast('Rev '+(g('rev')||'0')+' berlaku, disetujui Engineer. Kode '+r.id+(img?'':'. Pratinjau gambar tidak dapat dibuat dari PDF ini'));await load(true);$('#stage').hidden=true;$('#f').value='';bytes=null;['no','title','note'].forEach(i=>$('#'+i).value='');$('#rev').value='0';$('#fn').textContent='';$('#hint').hidden=true;$('#pvn').hidden=false;$('#pvn').textContent='Pilih file PDF untuk melihat pratinjau stempel.';nav('list')}
- catch(e){toast(e.message,1);if(e.code==='auth')openLogin('eng')}finally{clearInterval(window.iv0);$('#prog').hidden=true;bt.disabled=false;bt.textContent='Unggah dan setujui'}};
+ $('#prog').hidden=false;const pbi=$('#pbi'),mbf=n=>(n/1048576).toFixed(1).replace('.',','),t0=Date.now();let ph='siap',tu=0,up=[0,0];
+ const pr=()=>{$('#pp').textContent=ph==='siap'?'Menyiapkan file ('+mbf(bytes.length)+' MB)':ph==='kirim'?'Mengirim '+mbf(up[0])+' / '+mbf(up[1])+' MB · '+mbf(up[0]/Math.max(.5,(Date.now()-tu)/1000))+' MB/dtk':'Terkirim. Server menyimpan ke Drive · '+Math.round((Date.now()-t0)/1000)+' dtk'};
+ pbi.style.width='';pbi.className='ind';pr();window.iv0=setInterval(pr,500);
+ // pratinjau gambar dirender paralel dengan pengiriman (tidak lagi menunda unggah), dari salinan 1 halaman bila ada
+ const pdfB=bytes,p1=pv1,thumbP=(async()=>{try{return(p1&&await thumb(p1))||await thumb(pdfB)}catch(e){return''}})();
+ const body=await b64a(pdfB);ph='kirim';tu=Date.now();
+ const r=await apiUp('save',{pdf:body,img:'',doc:{no:g('no'),title:g('title'),rev:g('rev')||'0',proj:g('proj'),note:g('note'),base:g('base').split(/[?#]/)[0],pages:$('#pg').value,diag:'0'}},(l,t,done)=>{up=[l,t];if(done){ph='server';pbi.style.width='';pbi.className='ind'}else{pbi.className='';pbi.style.width=Math.round(l/t*100)+'%'}});
+ toast('Rev '+(g('rev')||'0')+' berlaku, disetujui Engineer. Kode '+r.id);
+ thumbP.then(j=>j?api('thumb',{id:r.id,img:j}).then(()=>load(true)):toast('Pratinjau gambar tidak dapat dibuat dari PDF ini',1)).catch(()=>{});
+ await load(true);$('#stage').hidden=true;$('#f').value='';bytes=null;pv1=null;['no','title','note'].forEach(i=>$('#'+i).value='');$('#rev').value='0';$('#fn').textContent='';$('#hint').hidden=true;$('#pvn').hidden=false;$('#pvn').textContent='Pilih file PDF untuk melihat pratinjau stempel.';nav('list')}
+ catch(e){toast(e.message,1);if(e.code==='auth')openLogin('eng')}finally{clearInterval(window.iv0);$('#pbi').style.width='';$('#prog').hidden=true;bt.disabled=false;bt.textContent='Unggah dan setujui'}};
 
 /* ---------- cetak ---------- */
 $('#pgo').onclick=async()=>{if(!ses)return;const bt=$('#pgo');bt.disabled=true;bt.textContent='Memproses';
