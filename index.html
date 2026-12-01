@@ -160,7 +160,7 @@ dialog h2{font-size:22px;margin-bottom:4px}
 <div class="sc"><table><thead><tr><th>No / Rev</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead><tbody id="list"></tbody></table></div></div></section>
 
 <section class="pg" id="s-up" hidden><h1>Unggah gambar</h1><p class="sub">Revisi yang diunggah langsung disetujui Engineer dan menggantikan revisi sebelumnya dengan nomor yang sama.</p>
-<div class="pn gate" id="upgate"><h2>Khusus engineer</h2><p>Masuk dengan akun engineer untuk mengunggah gambar.</p><button class="b" data-login="eng">Masuk sebagai engineer</button></div>
+<div class="pn gate" id="upgate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer atau karyawan departemen Engineering untuk mengunggah gambar.</p><button class="b" data-login="eng">Masuk</button></div>
 <div id="upform" hidden><div class="pn"><div class="fg">
 <div class="f"><label class="dz" id="dz" for="f"><b>Pilih atau seret file PDF</b><span>Gambar kerja ukuran A3</span><em id="fn"></em></label><input id="f" type="file" accept="application/pdf" hidden></div>
 <div><label for="no">No. gambar</label><input id="no" list="nos" placeholder="mis. GK-ST-001" autocomplete="off"><datalist id="nos"></datalist></div>
@@ -177,7 +177,7 @@ dialog h2{font-size:22px;margin-bottom:4px}
 <div class="row"><button class="b" id="save">Unggah dan setujui</button><div id="prog" hidden style="display:flex;align-items:center;gap:12px"><div class="pb"><i id="pbi"></i></div><span id="pp" class="mu"></span></div></div></div></div></section>
 
 <section class="pg" id="s-log" hidden><h1>Riwayat cetak</h1><p class="sub">Siapa mencetak gambar apa, untuk keperluan apa, dan kapan.</p>
-<div class="pn gate" id="lggate"><h2>Khusus engineer</h2><p>Masuk dengan akun engineer untuk melihat riwayat cetak dan log aktivitas.</p><button class="b" data-login="eng">Masuk sebagai engineer</button></div>
+<div class="pn gate" id="lggate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer atau karyawan departemen Engineering untuk melihat riwayat cetak dan log aktivitas.</p><button class="b" data-login="eng">Masuk</button></div>
 <div id="lgbody" hidden><div class="pn"><div class="tb"><input id="lq" placeholder="Cari pencetak, departemen, gambar, atau keperluan" aria-label="Cari riwayat cetak"><button class="s lg" id="csv">Ekspor CSV</button></div><div class="sc"><table id="log"></table></div></div>
 <div class="pn"><div class="ph"><h2>Log aktivitas</h2></div><div class="sc"><table id="alog"></table></div></div></div></section>
 </main></div>
@@ -257,8 +257,8 @@ async function fillUsers(k){const sel=$('#lu');sel.innerHTML='<option value="">M
  catch(e){sel.innerHTML='<option value="">Daftar tidak tersedia</option>';showErr(e.message)}}
 const showErr=m=>{const e=$('#le');e.textContent=m;e.hidden=false};
 function loginTab(k){loginK=k;$$('#lg .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
- $('#lh').textContent=k==='eng'?'Akun engineer dapat mengunggah gambar, menyetujui revisi, dan melihat riwayat cetak.':'Akun karyawan dapat mencetak salinan terkendali. Nama pencetak tercatat.';$('#lp').value='';fillUsers(k)}
-function openLogin(k,cb,fromEmp){loginCb=cb||null;$('#lgs').hidden=true;$('#lgf').hidden=false;$('#lgm').textContent=fromEmp?'Akun karyawan tidak dapat mengakses fitur ini. Masuk sebagai engineer. Kata sandi adalah NIK.':'Kata sandi adalah NIK.';loginTab(k);if(!$('#lg').open)$('#lg').showModal()}
+ $('#lh').textContent=k==='eng'?'Akun engineer dapat mengunggah gambar, menyetujui revisi, dan melihat riwayat cetak.':'Akun karyawan dapat mencetak salinan terkendali. Karyawan departemen Engineering juga dapat mengunggah dan menyetujui gambar.';$('#lp').value='';fillUsers(k)}
+function openLogin(k,cb,fromEmp){loginCb=cb||null;$('#lgs').hidden=true;$('#lgf').hidden=false;$('#lgm').textContent=fromEmp?'Fitur ini khusus engineer dan karyawan departemen Engineering. Kata sandi adalah NIK.':'Kata sandi adalah NIK.';loginTab(k);if(!$('#lg').open)$('#lg').showModal()}
 $$('#lg .tabs button').forEach(b=>b.onclick=()=>loginTab(b.dataset.k));
 $('#lgf').onsubmit=async e=>{e.preventDefault();const u=$('#lu').value,p=$('#lp').value.trim();if(!u||!p)return showErr('Pilih nama dan isi kata sandi.');
  const bt=$('#lgo');bt.disabled=true;bt.textContent='Memeriksa…';$('#le').hidden=true;
