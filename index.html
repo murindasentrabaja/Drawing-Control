@@ -90,7 +90,7 @@ dialog{border:0;border-radius:20px;background:var(--cd);color:var(--tx);width:mi
 <div style="grid-column:1/-1"><label for="base">Alamat halaman ini (tujuan QR, harus https:// dan bisa dibuka dari HP)</label><input id="base"></div></div>
 <div class="row"><label style="margin:0"><input id="dg" type="checkbox" checked> Tanda air diagonal “CONTROLLED COPY”</label>
 <span id="warn" class="mu"></span></div></div>
-<div class="cd"><h2>Atur penempatan</h2><p class="mu" style="margin:0">Geser kotak <b style="color:#15803d">hijau (Approval + QR)</b> dan <b style="color:#c62828">merah (Stempel)</b>. Posisi yang sama dipakai di setiap salinan.</p>
+<div class="cd"><h2>Atur penempatan</h2><p class="mu" style="margin:0">Geser kotak <b style="color:#15803d">hijau (Approval + QR)</b> dan <b style="color:#c62828">merah (Stempel)</b>. Posisi ini dipakai bila saat mencetak dipilih mode “Menimpa gambar”.</p>
 <div class="sc"><div id="stage" hidden><canvas id="cv"></canvas><div class="bx" data-k="a">APPROVED + QR</div><div class="bx" data-k="s">CONTROLLED COPY</div></div></div>
 <div class="row"><button class="b" id="save">Simpan ke sistem</button><div id="prog" hidden><div class="pb"><i id="pbi"></i></div><span id="pp" class="mu"></span></div></div></div></section>
 
@@ -104,7 +104,7 @@ dialog{border:0;border-radius:20px;background:var(--cd);color:var(--tx);width:mi
 </main></div>
 
 <dialog id="pm"><h2>Cetak salinan terkendali</h2><p class="mu" id="pt"></p>
-<div class="g" style="grid-template-columns:1fr"><div><label for="pwho">Nama pencetak</label><input id="pwho"></div><div><label for="ppur">Keperluan / proyek</label><input id="ppur" placeholder="mis. Produksi lantai 2"></div></div>
+<div class="g" style="grid-template-columns:1fr"><div><label for="pwho">Nama pencetak</label><input id="pwho"></div><div><label for="ppur">Keperluan / proyek</label><input id="ppur" placeholder="mis. Produksi lantai 2"></div><div><label for="pmode">Penempatan stempel</label><select id="pmode"><option value="pita">Pita tambahan di atas halaman (gambar tidak tertutup)</option><option value="timpa">Menimpa gambar (posisi dari menu Unggah)</option></select></div></div>
 <div id="pres"></div><div class="row"><button class="b" id="pgo">Buat PDF berstempel</button><button class="s" id="pc">Tutup</button></div></dialog>
 <dialog id="hm" style="width:min(1000px,95vw)"><h2 id="ht"></h2><div class="sc"><table id="hist"></table></div><div class="row"><button class="s" id="hc">Tutup</button></div></dialog>
 <div id="toast" hidden></div>
@@ -205,7 +205,7 @@ async function arch(d){const w0=window.open('','_blank'),r=await api('file',{id:
  pdf.getPages().forEach(p=>{const{width:W,height:H}=p.getSize(),w1=fb.widthOfTextAtSize(s,1),z=W*.62/w1,w=w1*z,a=.61;p.drawText(s,{x:W/2-w/2*Math.cos(a),y:H/2-w/2*Math.sin(a),size:z,font:fb,rotate:PDFLib.degrees(35),color:PDFLib.rgb(.8,.1,.1),opacity:.35})});
  const u=URL.createObjectURL(new Blob([await pdf.save()],{type:'application/pdf'}));if(w0)w0.location.href=u;else toast('Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.',1)}
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const d=dn(b.dataset.i),a=b.dataset.a;
- try{if(a==='p'){cur=d.id;$('#pwho').value=LS('nm')||'';$('#ppur').value='';$('#pres').innerHTML='';$('#pt').textContent=d.no+' / Rev '+d.rev+' · '+d.title;$('#pm').showModal()}
+ try{if(a==='p'){cur=d.id;$('#pwho').value=LS('nm')||'';$('#pmode').value=LS('pmode')||'pita';$('#ppur').value='';$('#pres').innerHTML='';$('#pt').textContent=d.no+' / Rev '+d.rev+' · '+d.title;$('#pm').showModal()}
  else if(a==='l'){await navigator.clipboard.writeText(link(d));toast('Link verifikasi disalin')}
  else if(a==='h'){$('#ht').textContent='Riwayat revisi · '+d.no;$('#hist').innerHTML=LH+'<tbody>'+by_no(d.no).map(x=>tr(x,1)).join('')+'</tbody>';$('#hm').showModal()}
  else if(a==='n')up(d);
@@ -247,17 +247,29 @@ $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF dulu.',1);co
  catch(e){toast(e.message,1)}finally{clearInterval(window.iv0);$('#prog').hidden=true;bt.disabled=false;bt.textContent='Simpan ke sistem'}};
 
 $('#pc').onclick=()=>$('#pm').close();
-$('#pgo').onclick=async()=>{const who=$('#pwho').value.trim();if(!who)return toast('Isi nama pencetak.',1);LS('nm',who);$('#who2').textContent=who;
+$('#pgo').onclick=async()=>{const who=$('#pwho').value.trim();if(!who)return toast('Isi nama pencetak.',1);LS('nm',who);LS('pmode',$('#pmode').value);$('#who2').textContent=who;
  const bt=$('#pgo');bt.disabled=true;bt.textContent='Memproses…';
- try{$('#pres').innerHTML='<p class="mu">Mengambil PDF dari server lalu menempelkan stempel…</p>';const r=await api('print',{id:cur,who,purpose:$('#ppur').value.trim()}),out=await stamp(r.doc,r.n,who,unb64(r.pdf)),
+ try{$('#pres').innerHTML='<p class="mu">Mengambil PDF dari server lalu menempelkan stempel…</p>';const r=await api('print',{id:cur,who,purpose:$('#ppur').value.trim()}),out=await stamp(r.doc,r.n,who,unb64(r.pdf),$('#pmode').value),
  u=URL.createObjectURL(new Blob([out],{type:'application/pdf'})),fn=(r.doc.no+'_Rev'+r.doc.rev+'_Salinan'+r.n+'.pdf').replace(/[^\w.\-]/g,'_');
  $('#pres').innerHTML='<p><b>Salinan No. '+r.n+' siap.</b></p><div class="row" style="margin-top:0"><a class="btn" href="'+u+'" download="'+esc(fn)+'">Unduh PDF</a> <a class="btn" style="background:var(--ok)" href="'+u+'" target="_blank">Buka &amp; cetak</a></div>';load()}
  catch(e){toast(e.message,1)}finally{bt.disabled=false;bt.textContent='Buat PDF berstempel'}};
 
-async function stamp(d,n,who,src){const{rgb,StandardFonts,degrees}=PDFLib,pdf=await PDFLib.PDFDocument.load(src,{ignoreEncryption:true}),f=await pdf.embedFont(StandardFonts.Helvetica),fb=await pdf.embedFont(StandardFonts.HelveticaBold),q=qrcode(0,'M'),ps=JSON.parse(d.pos),k=+d.scale||1,ts=new Date().toLocaleString('id-ID');
+async function stamp(d,n,who,src,mode){const{rgb,StandardFonts,degrees}=PDFLib,pdf=await PDFLib.PDFDocument.load(src,{ignoreEncryption:true}),f=await pdf.embedFont(StandardFonts.Helvetica),fb=await pdf.embedFont(StandardFonts.HelveticaBold),q=qrcode(0,'M'),ps=JSON.parse(d.pos),k=+d.scale||1,ts=new Date().toLocaleString('id-ID');
  q.addData(link(d));q.make();const N=q.getModuleCount(),t=s=>String(s??'').replace(/[^\x20-\x7E]/g,'?'),fit=(ft,s,z,m)=>{s=t(s);while(s.length>1&&ft.widthOfTextAtSize(s,z)>m)s=s.slice(0,-1);return s},g=rgb(.05,.45,.2),red=rgb(.78,.1,.1),blk=rgb(0,0,0);
- pdf.getPages().forEach((p,i)=>{if(d.pages==='1'&&i)return;const{width:W,height:H}=p.getSize();
+ const SB=64,ribbon=(p,W,H0)=>{const H=H0+SB;p.setSize(W,H);
+  p.drawRectangle({x:0,y:H0,width:W,height:SB,color:rgb(.96,.97,1)});p.drawLine({start:{x:0,y:H0},end:{x:W,y:H0},thickness:1.2,color:g});
+  const qs=50,c=qs/N,qx=10,qy=H0+(SB-qs)/2;p.drawRectangle({x:qx-3,y:qy-3,width:qs+6,height:qs+6,color:rgb(1,1,1)});
+  for(let r=0;r<N;r++)for(let j=0;j<N;j++)if(q.isDark(r,j))p.drawRectangle({x:qx+j*c,y:qy+qs-(r+1)*c,width:c+.15,height:c+.15,color:blk});
+  const bw=196,bx=W-bw-10,tx=qx+qs+14,mw=bx-tx-14,L=(s,dy,z,ft,col)=>p.drawText(fit(ft,s,z,mw),{x:tx,y:H-dy,size:z,font:ft,color:col||blk});
+  L('APPROVED',18,14,fb,g);L('PT MURINDA SENTRA BAJA',28,6,fb,rgb(.1,.17,.55));L('No: '+d.no+'     Rev: '+d.rev+'     Tgl: '+d.date+'     Oleh: '+d.by,41,8.5,fb);L('Scan QR untuk cek keaslian dan status revisi',54,6,f,rgb(.35,.35,.35));
+  const by=H0+6,bh=SB-12,s1='CONTROLLED COPY',s2='Salinan No. '+n,s3=fit(f,ts+' - '+who,6.5,bw-8);
+  p.drawRectangle({x:bx,y:by,width:bw,height:bh,color:rgb(1,1,1),borderColor:red,borderWidth:2});
+  p.drawText(s1,{x:bx+(bw-fb.widthOfTextAtSize(s1,15))/2,y:by+bh-19,size:15,font:fb,color:red});
+  p.drawText(s2,{x:bx+(bw-fb.widthOfTextAtSize(s2,9))/2,y:by+bh-32,size:9,font:fb,color:red});
+  p.drawText(s3,{x:bx+(bw-f.widthOfTextAtSize(s3,6.5))/2,y:by+5,size:6.5,font:f,color:red})};
+  pdf.getPages().forEach((p,i)=>{if(d.pages==='1'&&i)return;const{width:W,height:H}=p.getSize();
  if(d.diag==='1'){const s='CONTROLLED COPY',z=W*.07,w=fb.widthOfTextAtSize(s,z),a=.61;p.drawText(s,{x:W/2-w/2*Math.cos(a),y:H/2-w/2*Math.sin(a),size:z,font:fb,rotate:degrees(35),color:rgb(.5,.5,.5),opacity:.18})}
+ if(mode==='pita'){ribbon(p,W,H);return}
  const A=BOX.a,aw=A.w*k,ah=A.h*k,ax=ps.a.x*W,ay=H-ps.a.y*H-ah,qs=ah-12*k,c=qs/N,tx=ax+qs+14*k,mw=aw-qs-20*k;
  p.drawRectangle({x:ax,y:ay,width:aw,height:ah,color:rgb(1,1,1),borderColor:g,borderWidth:1.5});
  for(let r=0;r<N;r++)for(let j=0;j<N;j++)if(q.isDark(r,j))p.drawRectangle({x:ax+6*k+j*c,y:ay+ah-6*k-(r+1)*c,width:c+.15,height:c+.15,color:blk});
