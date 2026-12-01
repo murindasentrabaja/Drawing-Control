@@ -290,18 +290,35 @@ async function init(){
 /* ---------- pratinjau gambar dan halaman hasil scan QR ---------- */
 const ICO={ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',w2:'<path d="M12 6v7M12 17.5v.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
 function blank(c){const x=c.getContext('2d'),w=c.width,h=c.height;let n=0;
- for(let y=0;y<h;y+=3){const d=x.getImageData(0,y,w,1).data;for(let i=0;i<d.length;i+=8)if(d[i]+d[i+1]+d[i+2]<690&&++n>=40)return false}
+ for(let y=0;y<h;y+=3){const d=x.getImageData(0,y,w,1).data;for(let i=0;i<d.length;i+=8)if(d[i]+d[i+1]+d[i+2]<750&&++n>=12)return false}
  return true}
 const GAM=Uint8Array.from({length:256},(_,v)=>Math.round(255*Math.pow(v/255,1.7)));
-async function thumb(u8){thumb.err='';const doc=await pdfjsLib.getDocument({data:u8.slice(0)}).promise;
- for(const[n,px]of[[1,3200],[1,1800],[1,1100],[2,2200],[3,2200]]){if(n>doc.numPages)continue;
-  try{const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:px/Math.max(v0.width,v0.height)}),c=document.createElement('canvas'),x=c.getContext('2d');
-   c.width=Math.floor(v.width);c.height=Math.floor(v.height);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-   await pg.render({canvasContext:x,viewport:v}).promise;if(blank(c))continue;
-   try{const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=GAM[d[i]];d[i+1]=GAM[d[i+1]];d[i+2]=GAM[d[i+2]]}x.putImageData(im,0,0)}catch(e){}
-   for(let q=.85;q>.45;q-=.1){const j=c.toDataURL('image/jpeg',q).split(',')[1];if(j&&j.length<3.8e6)return j}}
-  catch(e){thumb.err=e&&e.message||'render gagal'}}
- return''}
+async function thumb(u8){thumb.err='';thumb.seen=0;let nm=null;
+  // beberapa cara render: bawaan, tanpa OffscreenCanvas (intent cetak), lalu PDF disusun ulang lewat pdf-lib
+  const V=[{o:{}},{o:{isOffscreenCanvasSupported:false,isEvalSupported:false},i:'print'},{o:{},i:'print',norm:1}];
+  for(const v of V){
+   try{let data=u8;if(v.norm){nm=nm||await(await PDFLib.PDFDocument.load(u8,{ignoreEncryption:true})).save({useObjectStreams:false});data=nm}
+    const doc=await pdfjsLib.getDocument({data:data.slice(0),...v.o}).promise;
+    for(const[n,px]of[[1,3200],[1,1800],[1,1100],[2,2200]]){if(n>doc.numPages)continue;
+     try{const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:px/Math.max(v0.width,v0.height)}),c=document.createElement('canvas'),x=c.getContext('2d');
+      c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:x,viewport:vp,intent:v.i||'display'}).promise;thumb.seen=1;if(blank(c))continue;
+      try{const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=GAM[d[i]];d[i+1]=GAM[d[i+1]];d[i+2]=GAM[d[i+2]]}x.putImageData(im,0,0)}catch(e){}
+      for(let q=.85;q>.45;q-=.1){const j=c.toDataURL('image/jpeg',q).split(',')[1];if(j&&j.length<3.8e6)return j}}
+     catch(e){thumb.err=e&&e.message||'render gagal'}}}
+   catch(e){thumb.err=e&&e.message||'PDF tidak terbaca'}}
+  return''}
+// pratinjau manual: engineer memilih gambar JPG/PNG sendiri bila PDF tidak bisa dirender otomatis
+function manualPv(d){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.onchange=async()=>{const f=i.files[0];if(!f)return res();
+   try{toast('Memproses gambar pratinjau');const u=URL.createObjectURL(f),im=await new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>no(Error('File bukan gambar yang valid'));m.src=u}),
+    s=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    let j='';for(let q=.88;q>.4;q-=.1){j=c.toDataURL('image/jpeg',q).split(',')[1];if(j.length<3.8e6)break}
+    if(j.length>=3.8e6)throw Error('Gambar terlalu besar. Gunakan gambar yang lebih kecil.');
+    await api('thumb',{id:d.id,img:j,force:1});await rl(d.no);toast('Pratinjau tersimpan')}
+   catch(e){toast(e.message,1)}res()};
+  i.click()})}
 let zl=0;const ZW=[100,170,260,400,600],setZ=l=>{zl=Math.max(0,Math.min(ZW.length-1,l));$('#zi').style.width=ZW[zl]+'%'};
 $('#zp').onclick=()=>setZ(zl+1);$('#zo').onclick=()=>setZ(zl-1);$('#zx').onclick=()=>$('#zd').close();
 async function pvLoad(r,id,wm){const pv=$('#pv');
@@ -381,7 +398,7 @@ const tr=(d,h)=>{const ac=d.status==='aktif',pn=d.status==='menunggu',i=' data-i
  return '<tr><td class="tl"><span class="no">'+esc(d.no)+'</span> <span class="mu">Rev '+esc(d.rev)+'</span><div class="mu">Kode '+esc(d.id)+'</div></td><td>'+esc(d.title)+'<div class="mu">'+esc(d.proj)+(d.note?' · '+esc(d.note):'')+'</div></td>'
   +'<td class="hm">'+(d.by?'Engineer<div class="mu">'+esc(d.date)+'</div>':'<span class="mu">Belum disetujui</span>')+'</td>'
   +'<td><span class="tag '+esc(d.status)+'">'+(SL[d.status]||esc(d.status))+'</span>'+(d.status==='digantikan'&&(d.sby||d.sat)?'<div class="mu">'+(d.sby?'oleh Rev '+esc(d.sby):'')+(d.sat?' · '+fmt(d.sat):'')+'</div>':'')+'</td><td class="hm">'+esc(d.np||0)+'</td>'
-  +'<td class="tl">'+b('v','Lihat')+(ac?pb('p','Cetak'):'')+(e&&ac&&!h?b('n','Revisi baru'):'')+(e&&(pn||d.status==='cabut')?pb('ok',pn?'Setujui':'Aktifkan'):'')+(h?(e?b('f','PDF')+(ac?b('c','Cabut',1):'')+b('x','Hapus',1):''):b('h','Riwayat ('+by_no(d.no).length+')'))+b('l','Tautan')+'</td></tr>'};
+  +'<td class="tl">'+b('v','Lihat')+(ac?pb('p','Cetak'):'')+(e&&ac&&!h?b('n','Revisi baru'):'')+(e&&(pn||d.status==='cabut')?pb('ok',pn?'Setujui':'Aktifkan'):'')+(h?(e?b('f','PDF')+b('u','Pratinjau')+(ac?b('c','Cabut',1):'')+b('x','Hapus',1):''):b('h','Riwayat ('+by_no(d.no).length+')'))+b('l','Tautan')+'</td></tr>'};
 function list(){const q=$('#q').value.toLowerCase(),f=$('#fs').value,fp=$('#fp').value;let r=D.slice();
  if(f==='now'){const m={};D.forEach(d=>{const o=m[d.no];if(!o||(o.status!=='aktif'&&(d.status==='aktif'||+d.at>+o.at)))m[d.no]=d});r=Object.values(m)}
  else if(f==='menunggu')r=D.filter(d=>d.status==='menunggu');else if(f==='arsip')r=D.filter(d=>d.status==='digantikan'||d.status==='cabut');
@@ -458,7 +475,7 @@ async function viewImg(d){toast('Memuat gambar');
    toast('Membuat pratinjau dari PDF, mohon tunggu');
    try{const f=await api('file',{id:d.id}),j=await thumb(unb64(f.pdf));
     if(j){src='data:image/jpeg;base64,'+j;api('thumb',{id:d.id,img:j}).catch(()=>{})}
-    else why=thumb.err?'PDF tidak bisa dirender menjadi gambar: '+thumb.err:'Halaman PDF tampak kosong sehingga pratinjau tidak bisa dibuat. Periksa file PDF yang diunggah.'}
+    else why=thumb.seen?'File PDF valid, tetapi penampil di aplikasi menggambar halaman ini kosong. Buka Daftar gambar > Riwayat > tombol Pratinjau untuk memilih gambar JPG atau PNG secara manual.':'PDF tidak bisa dirender: '+(thumb.err||'tidak diketahui')}
    catch(e){why='Pratinjau gagal dibuat: '+e.message}}
   if(!src)throw Error(why||'Gambar revisi ini belum punya pratinjau.');src=await boost(src,2400);
  $('#zt').innerHTML='<span class="no">'+esc(d.no)+'</span> Rev '+esc(d.rev)+' · <span style="color:'+SC[d.status]+'">'+(SL[d.status]||esc(d.status))+'</span>';$('#zt').hidden=false;
@@ -474,7 +491,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
  else if(a==='h'){$('#ht').textContent='Riwayat revisi · '+d.no;$('#hist').innerHTML=HH+'<tbody>'+by_no(d.no).map(x=>tr(x,1)).join('')+'</tbody>';$('#hm').showModal()}
  else{if(!await need('eng'))return;
   if(a==='n')up(d);
-  else if(a==='f')await arch(d);
+  else if(a==='f')await arch(d);else if(a==='u')await manualPv(d);
   else if(a==='ok'){await api('approve',{id:d.id});await rl(d.no);toast('Disetujui Engineer. Revisi lama menjadi Superseded.')}
   else if(a==='c'&&confirm('Cabut '+d.no+' Rev '+d.rev+'? Gambar tidak bisa dicetak dan QR menampilkan DICABUT.')){await api('cabut',{id:d.id});await rl(d.no);toast('Gambar dicabut')}
   else if(a==='x'&&confirm('Hapus '+d.no+' Rev '+d.rev+' beserta file PDF-nya secara permanen? Untuk revisi lama sebaiknya jangan dihapus agar arsip tetap lengkap.')){await api('del',{id:d.id});await rl(d.no);toast('Gambar dihapus')}}}
