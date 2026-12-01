@@ -36,7 +36,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--p2);outline-offset:
 .tag{padding:3px 11px;border-radius:99px;font-size:12px;font-weight:700;color:#0b7a43;background:#e3f6ec;white-space:nowrap}.tag.digantikan{color:#a35f00;background:#fff1d6}.tag.cabut{color:#b3261e;background:#fde8e6}.tag.menunggu{color:#1c2f8f;background:#e6ebff}.ft a{color:var(--pr);font-weight:600}
 .dz{display:flex;flex-direction:column;align-items:center;gap:4px;padding:30px 16px;border:2px dashed #c2cce6;border-radius:16px;background:#f8f9fd;cursor:pointer;text-align:center;color:var(--mu);font-size:13px;font-weight:500;margin:0}
 .dz b{color:var(--tx);font-size:15px}.dz.on,.dz:hover{border-color:var(--p2);background:#eef2ff}.dz em{font-style:normal;color:var(--pr);font-weight:700}
-#prog{display:flex;align-items:center;gap:12px}.pb{height:8px;width:240px;border-radius:9px;background:#e3e8f2;overflow:hidden}.pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pr),var(--p2));transition:width .2s}
+#prog{display:flex;align-items:center;gap:12px}.pb{height:8px;width:240px;border-radius:9px;background:#e3e8f2;overflow:hidden}.pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pr),var(--p2));transition:width .2s}.pb i.ind{width:35%;animation:ind 1.1s ease-in-out infinite}@keyframes ind{0%{margin-left:-35%}100%{margin-left:100%}}
 #stage{position:relative;background:#fff;box-shadow:0 0 0 1px var(--bd),0 16px 40px -18px rgba(15,27,61,.3);touch-action:none;margin:12px auto 0}#cv{display:block}
 .bx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;cursor:grab;font-weight:800;border:2px dashed;background:rgba(255,255,255,.88);user-select:none;line-height:1.1;border-radius:6px}
 .bx[data-k=a]{border-color:#15803d;color:#15803d}.bx[data-k=s]{border-color:#c62828;color:#c62828}
@@ -108,12 +108,19 @@ let D=[],P=[],A=[],bytes,pw=0,ph=0,sc=1,cur;
 const fmt=t=>new Date(+t).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}),link=d=>(d.base||'')+'?cek='+d.id;
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const toast=(t,e)=>{const x=$('#toast');x.textContent=t;x.style.background=e?'#c62828':'#14213d';x.hidden=false;clearTimeout(x.h);x.h=setTimeout(()=>x.hidden=true,4500)};
-function api(a,o={},pr){return new Promise((ok,no)=>{if(!/^https:/.test(API_URL))return no(Error('API_URL belum diisi di kode HTML'));
- const x=new XMLHttpRequest();x.open('POST',API_URL);x.timeout=300000;
- if(pr){x.upload.onprogress=e=>e.lengthComputable&&pr(e.loaded/e.total);x.upload.onload=()=>pr(1,1)}
- x.onload=()=>{let j;try{j=JSON.parse(x.responseText)}catch(e){return no(Error('Respons server tidak valid. Pastikan deployment Apps Script berakses "Siapa saja".'))}j.ok?ok(j):no(Error(j.err||'Gagal'))};
- x.onerror=()=>no(Error('Tidak bisa terhubung ke server. Periksa internet dan URL Apps Script.'));x.ontimeout=()=>no(Error('Waktu habis (5 menit). Coba PDF yang lebih kecil.'));
- x.send(JSON.stringify({a,...o}))})}
+const RO=['list','cek','file'];
+async function api(a,o={},n=0){
+ if(!/^https:/.test(API_URL))throw Error('API_URL belum diisi di kode HTML');
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),300000);let res;
+ try{ // Content-Type text/plain = "simple request": tidak ada preflight OPTIONS (Apps Script tidak mendukung OPTIONS)
+  res=await fetch(API_URL,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...o}),signal:ctl.signal})}
+ catch(e){
+  if(e.name==='AbortError')throw Error('Waktu habis (5 menit). Coba PDF yang lebih kecil.');
+  if(!n&&RO.includes(a)){await new Promise(r=>setTimeout(r,1200));return api(a,o,1)}
+  throw Error('Tidak bisa terhubung ke server. Periksa internet, URL Apps Script, dan pastikan deployment berakses "Siapa saja".')}
+ finally{clearTimeout(tm)}
+ let j;try{j=JSON.parse(await res.text())}catch(e){throw Error('Respons server tidak valid. Pastikan deployment Apps Script: Jalankan sebagai "Saya", Akses "Siapa saja", lalu Deploy versi baru.')}
+ if(!j.ok)throw Error(j.err||'Gagal');return j}
 const qid=(new URLSearchParams(location.search).get('cek')||(location.hash.match(/^#cek-([A-Za-z0-9]+)/)||[])[1]||'').toUpperCase();
 const show=v=>['cek','app'].forEach(x=>$('#'+x).hidden=x!==v);
 const nav=s=>{$$('.pg').forEach(x=>x.hidden=x.id!=='s-'+s);$$('.n[data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s===s))};
@@ -204,7 +211,7 @@ $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF dulu.',1);co
  if(!/^https:/.test(g('base')))return toast('Alamat halaman harus diawali https:// agar QR bisa dipindai.',1);
  const bt=$('#save');bt.disabled=true;bt.textContent='Menyimpan…';
  try{LS('by',g('by'));LS('nm',g('eng'));$('#who2').textContent=g('eng');LS('base',g('base'));
- $('#prog').hidden=false;const mb=(bytes.length/1048576).toFixed(1),t0=Date.now(),pr=(p,d)=>{$('#pbi').style.width=(d?100:Math.round(p*100))+'%';$('#pp').textContent=d?'Server menyimpan ke Drive… '+Math.round((Date.now()-t0)/1000)+' dtk':'Mengunggah '+mb+' MB · '+Math.round(p*100)+'%'};pr(0);window.iv0=setInterval(()=>{if($('#pp').textContent.startsWith('Server'))pr(1,1)},1000);const r=await api('save',{pdf:b64(bytes),doc:{no:g('no'),title:g('title'),rev:g('rev')||'0',by:g('by'),proj:g('proj'),eng:g('eng'),note:g('note'),base:g('base').split(/[?#]/)[0],pos:JSON.stringify(pos),pages:$('#pg').value,diag:$('#dg').checked?'1':'0',scale:$('#scale').value}},pr);
+ $('#prog').hidden=false;const mb=(bytes.length/1048576).toFixed(1),t0=Date.now(),pr=()=>{$('#pp').textContent='Mengunggah & menyimpan ke Drive ('+mb+' MB)… '+Math.round((Date.now()-t0)/1000)+' dtk'};$('#pbi').className='ind';pr();window.iv0=setInterval(pr,1000);const r=await api('save',{pdf:b64(bytes),doc:{no:g('no'),title:g('title'),rev:g('rev')||'0',by:g('by'),proj:g('proj'),eng:g('eng'),note:g('note'),base:g('base').split(/[?#]/)[0],pos:JSON.stringify(pos),pages:$('#pg').value,diag:$('#dg').checked?'1':'0',scale:$('#scale').value}});
  toast('Tersimpan'+(g('by')?' dan disetujui.':'. Menunggu approval dari penyetuju.')+' Kode: '+r.id);await load();$('#stage').hidden=true;$('#f').value='';bytes=null;['no','title','note','by'].forEach(i=>$('#'+i).value='');$('#fn').textContent='';$('#hint').hidden=true;nav('list')}
  catch(e){toast(e.message,1)}finally{clearInterval(window.iv0);$('#prog').hidden=true;bt.disabled=false;bt.textContent='Simpan ke sistem'}};
 
