@@ -55,6 +55,12 @@ input,select{width:100%;padding:10px 13px;border:1px solid var(--rule);border-ra
 input:focus,select:focus{outline:0;border-color:var(--navy);box-shadow:0 0 0 4px rgba(28,47,143,.14)}
 input[type=checkbox]{width:auto;accent-color:var(--navy)}input[readonly]{background:#f3f5f9;color:var(--mute)}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.fg .f{grid-column:1/-1}
+.uf{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px 14px;align-items:start}
+.uf>div{min-width:0}.uf>.f{grid-column:1/-1}.uf .c2{grid-column:span 2}.uf .c3{grid-column:span 3}.uf .c4{grid-column:span 4}.uf .c5{grid-column:span 5}.uf .c7{grid-column:span 7}
+.uf label{margin-bottom:6px}.uf .dz{padding:26px 16px}
+.uf .who{height:calc(1.5em + 22px);padding:0 12px}.uf .who .av{flex:none}.uf .who b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.uf>div{grid-column:1/-1}.uf .m8{grid-column:span 8}.uf .m4{grid-column:span 4}.uf .m6{grid-column:span 6}}
+@media(max-width:560px){.uf>div,.uf .m8,.uf .m4,.uf .m6{grid-column:1/-1}}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .b,.btn{display:inline-block;padding:10px 22px;border:0;border-radius:99px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:600;cursor:pointer;text-decoration:none;text-align:center;box-shadow:0 10px 20px -10px rgba(28,47,143,.9);transition:transform .15s,box-shadow .15s}
 .b:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 14px 24px -10px rgba(28,47,143,.9)}.b:active,.btn:active{transform:none}.b:disabled{opacity:.45;cursor:default;transform:none}.btn.ok{background:linear-gradient(135deg,#15935d,var(--ok))}
@@ -189,17 +195,17 @@ dialog h2{font-size:24px;margin-bottom:4px}
 
 <section class="pg" id="s-up" hidden><h1>Unggah gambar</h1><p class="sub">Revisi yang diunggah langsung disetujui Engineer dan menggantikan revisi sebelumnya dengan nomor yang sama.</p>
 <div class="pn gate" id="upgate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer atau karyawan departemen Engineering untuk mengunggah gambar.</p><button class="b" data-login="eng">Masuk</button></div>
-<div id="upform" hidden><div class="pn"><div class="fg">
+<div id="upform" hidden><div class="pn"><div class="uf">
 <div class="f"><label class="dz" id="dz" for="f"><b>Pilih atau seret file PDF</b><span>Gambar kerja ukuran A3</span><em id="fn"></em></label><input id="f" type="file" accept="application/pdf" hidden></div>
-<div><label for="no">No. gambar</label><input id="no" list="nos" placeholder="mis. GK-ST-001" autocomplete="off"><datalist id="nos"></datalist></div>
-<div><label for="title">Judul gambar</label><input id="title"></div>
-<div><label for="rev">Revisi</label><input id="rev" value="0"></div>
-<div><label for="proj">Proyek</label><input id="proj" list="projs" placeholder="Pilih dari daftar atau ketik baru" autocomplete="off"></div>
-<div><label>Diunggah oleh</label><div class="who"><span class="av" id="engav"></span><b id="engn"></b></div></div>
-<div><label for="pg">Stempel dipasang pada</label><select id="pg"><option value="1">Halaman 1</option><option value="all">Semua halaman</option></select></div>
+<div class="c3 m8"><label for="no">No. gambar</label><input id="no" list="nos" placeholder="mis. GK-ST-001" autocomplete="off"><datalist id="nos"></datalist></div>
+<div class="c2 m4"><label for="rev">Revisi</label><input id="rev" value="0"></div>
+<div class="c7"><label for="title">Judul gambar</label><input id="title"></div>
+<div class="c5"><label for="proj">Proyek / client</label><input id="proj" list="projs" placeholder="Pilih dari daftar atau ketik baru" autocomplete="off"></div>
+<div class="c3 m6"><label for="pg">Stempel dipasang pada</label><select id="pg"><option value="1">Halaman 1</option><option value="all">Semua halaman</option></select></div>
+<div class="c4 m6"><label>Diunggah oleh</label><div class="who"><span class="av" id="engav"></span><b id="engn"></b></div></div>
 <div class="f"><label for="note">Catatan revisi</label><input id="note" placeholder="mis. Perubahan dimensi flange"></div>
 <div class="f hint" id="hint" hidden></div>
-<div class="f"><details class="adv"><summary>Pengaturan lanjutan</summary><div class="fg" style="margin-top:12px"><div class="f"><label for="base">Alamat halaman ini (tujuan QR, harus https)</label><input id="base"></div></div></details></div>
+<div class="f" hidden><details class="adv"><summary>Pengaturan lanjutan</summary><div class="fg" style="margin-top:12px"><div class="f"><label for="base">Alamat halaman ini (tujuan QR, harus https)</label><input id="base"></div></div></details></div>
 </div></div>
 <div class="pn"><div class="ph"><h2>Pratinjau stempel</h2><span class="mu" id="warn"></span></div><div id="stage" hidden><canvas id="cv"></canvas></div><p class="mu" id="pvn" style="margin:0">Pilih file PDF untuk melihat pratinjau stempel.</p>
 <div class="row"><button class="b" id="save">Unggah dan setujui</button><div id="prog" hidden style="display:flex;align-items:center;gap:12px"><div class="pb"><i id="pbi"></i></div><span id="pp" class="mu"></span></div></div></div></div></section>
@@ -277,7 +283,7 @@ function paintSes(){const b=$('#usr');
  else{b.className='usr';b.textContent='Masuk'}
  $$('.n[data-lock]').forEach(n=>n.classList.toggle('locked',!isEng()));
  $('#upgate').hidden=isEng();$('#upform').hidden=!isEng();$('#lggate').hidden=isEng();$('#lgbody').hidden=!isEng();
- if(isEng()){$('#engn').textContent=ses.n;$('#engav').textContent=(ses.n.trim()[0]||'?').toUpperCase();if(!$('#base').value)$('#base').value=LSg('base')||here()}}
+ if(isEng()){$('#engn').textContent=$('#engn').title=ses.n;$('#engav').textContent=(ses.n.trim()[0]||'?').toUpperCase();if(!$('#base').value)$('#base').value=LSg('base')||here()}}
 const need=kind=>new Promise(res=>{if(ses&&(kind==='any'||ses.k==='eng'))return res(true);openLogin(kind==='eng'?'eng':'emp',res,kind==='eng'&&!!ses)});
 let loginK='emp',loginCb=null;
 async function fillUsers(k){const sel=$('#lu');sel.innerHTML='<option value="">Memuat daftar…</option>';$('#le').hidden=true;
@@ -579,7 +585,7 @@ const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f){const t=new DataTransfer();t.items.add(f);$('#f').files=t.files;$('#f').dispatchEvent(new Event('change'))}});
 $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF terlebih dahulu.',1);if(!await need('eng'))return;const g=i=>$('#'+i).value.trim();
  if(!g('no'))return toast('Isi nomor gambar.',1);
- if(!/^https:/.test(g('base')))return toast('Alamat halaman (Pengaturan lanjutan) harus diawali https:// agar QR bisa dipindai.',1);
+ if(!/^https:/.test(g('base')))return toast('Buka sistem lewat alamat https:// agar QR bisa dipindai.',1);
  const a=by_no(g('no')).find(x=>x.status==='aktif');if(a&&!confirm('Rev '+a.rev+' akan menjadi Superseded dan Rev '+(g('rev')||'0')+' langsung berlaku. Lanjutkan?'))return;
  const bt=$('#save');bt.disabled=true;bt.textContent='Menyimpan';
  try{LSs('base',g('base'));
