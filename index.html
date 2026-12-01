@@ -182,7 +182,7 @@ dialog h2{font-size:22px;margin-bottom:4px}
 <div class="pn"><div class="ph"><h2>Log aktivitas</h2></div><div class="sc"><table id="alog"></table></div></div></div></section>
 </main></div>
 
-<dialog id="zd"><div class="zt" id="zt" hidden></div><div class="zc"><button id="zo" aria-label="Perkecil">−</button><button id="zp" aria-label="Perbesar">+</button><button id="zx" aria-label="Tutup">✕</button></div><div class="zs"><img id="zi" alt="Gambar kerja diperbesar"></div></dialog>
+<dialog id="zd"><div class="zt" id="zt" hidden></div><div class="zc"><button id="zr" aria-label="Buat ulang pratinjau" title="Buat ulang pratinjau" hidden>↻</button><button id="zo" aria-label="Perkecil">−</button><button id="zp" aria-label="Perbesar">+</button><button id="zx" aria-label="Tutup">✕</button></div><div class="zs"><img id="zi" alt="Gambar kerja diperbesar"></div></dialog>
 <datalist id="projs"></datalist>
 
 <dialog id="lg"><div id="lgs" hidden><h2>Sesi aktif</h2><dl class="kv"><dt>Nama</dt><dd id="sn"></dd><dt>Peran</dt><dd id="sr"></dd><dt>Berakhir</dt><dd id="se"></dd></dl><div class="row"><button class="s lg" id="sw">Ganti akun</button><button class="s lg r" id="so">Keluar</button><button class="s lg" id="sc2">Tutup</button></div></div>
@@ -285,14 +285,26 @@ async function init(){
 
 /* ---------- pratinjau gambar dan halaman hasil scan QR ---------- */
 const ICO={ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',w2:'<path d="M12 6v7M12 17.5v.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
-async function thumb(u8){const pg=await(await pdfjsLib.getDocument({data:u8.slice(0)}).promise).getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:2200/Math.max(v0.width,v0.height)}),c=document.createElement('canvas'),x=c.getContext('2d');c.width=v.width;c.height=v.height;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;let j=c.toDataURL('image/jpeg',.8).split(',')[1];if(j.length>5e6)j=c.toDataURL('image/jpeg',.6).split(',')[1];return j}
+function blank(c){const x=c.getContext('2d'),w=c.width,h=c.height;let n=0;
+ for(let y=0;y<h;y+=3){const d=x.getImageData(0,y,w,1).data;for(let i=0;i<d.length;i+=8)if(d[i]+d[i+1]+d[i+2]<690&&++n>=40)return false}
+ return true}
+const GAM=Uint8Array.from({length:256},(_,v)=>Math.round(255*Math.pow(v/255,1.7)));
+async function thumb(u8){const doc=await pdfjsLib.getDocument({data:u8.slice(0)}).promise;
+ for(const[n,px]of[[1,3200],[1,1800],[2,2200],[3,2200]]){if(n>doc.numPages)continue;
+  try{const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:px/Math.max(v0.width,v0.height)}),c=document.createElement('canvas'),x=c.getContext('2d');
+   c.width=Math.floor(v.width);c.height=Math.floor(v.height);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+   await pg.render({canvasContext:x,viewport:v}).promise;if(blank(c))continue;
+   try{const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=GAM[d[i]];d[i+1]=GAM[d[i+1]];d[i+2]=GAM[d[i+2]]}x.putImageData(im,0,0)}catch(e){}
+   for(let q=.85;q>.45;q-=.1){const j=c.toDataURL('image/jpeg',q).split(',')[1];if(j&&j.length<3.8e6)return j}}
+  catch(e){}}
+ return''}
 let zl=0;const ZW=[100,170,260,400,600],setZ=l=>{zl=Math.max(0,Math.min(ZW.length-1,l));$('#zi').style.width=ZW[zl]+'%'};
 $('#zp').onclick=()=>setZ(zl+1);$('#zo').onclick=()=>setZ(zl-1);$('#zx').onclick=()=>$('#zd').close();
 async function pvLoad(r,id,wm){const pv=$('#pv');
- try{let src=r.img;if(!src&&isEng()){const f=await api('file',{id}),j=await thumb(unb64(f.pdf));src='data:image/jpeg;base64,'+j;api('thumb',{id,img:j}).catch(()=>{})}
+ try{let src=r.img;if(!src&&isEng()){const f=await api('file',{id}),j=await thumb(unb64(f.pdf));if(j){src='data:image/jpeg;base64,'+j;api('thumb',{id,img:j}).catch(()=>{})}}
   if(!src)throw 0;
   pv.innerHTML='<img alt="Pratinjau '+esc(r.no)+'" src="'+src+'">'+(wm?'<span class="wm"><b>'+wm+'</b></span>':'')+'<span class="zm">Ketuk untuk perbesar</span>';
-  pv.onclick=()=>{$('#zt').hidden=true;$('#zi').src=src;setZ(0);$('#zd').showModal()}}
+  pv.onclick=()=>{$('#zt').hidden=true;$('#zr').hidden=true;$('#zi').src=src;setZ(0);$('#zd').showModal()}}
  catch(e){pv.disabled=true;pv.style.cursor='default';pv.innerHTML='<span class="sk" style="animation:none">Pratinjau gambar belum tersedia</span>'}}
 async function verify(id){const b=$('#vbox'),c=$('#cek');c.className='';
  b.innerHTML='<div class="vs"><div class="ic"><i class="sp"></i></div><div><h2>Memeriksa</h2><p>Mencocokkan kode dengan basis data</p></div></div>';
@@ -417,12 +429,17 @@ async function arch(d){const w0=window.open('','_blank');
   pdf.getPages().forEach(p=>{const g=frame(p,0),w1=fb.widthOfTextAtSize(s,1),z=g.Wv*.62/w1,w=w1*z,a=35*Math.PI/180;g.text(s,g.Wv/2-w/2*Math.cos(a),g.Hv/2-w/2*Math.sin(a),{size:z,font:fb,color:rgb(.8,.1,.1),opacity:.35,ang:35})});
   lock(pdf);const u=URL.createObjectURL(new Blob([await pdf.save({useObjectStreams:false})],{type:'application/pdf'}));if(w0)w0.location.href=u;else toast('Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.',1)}
  catch(e){if(w0)w0.close();throw e}}
+let zdoc=null;
 async function viewImg(d){toast('Memuat gambar');
  const r=await api('cek',{id:d.id});let src=r.img;
- if(!src&&isEng()){const f=await api('file',{id:d.id}),j=await thumb(unb64(f.pdf));src='data:image/jpeg;base64,'+j;api('thumb',{id:d.id,img:j}).catch(()=>{})}
+ if(!src&&isEng()){const f=await api('file',{id:d.id}),j=await thumb(unb64(f.pdf));if(j){src='data:image/jpeg;base64,'+j;api('thumb',{id:d.id,img:j}).catch(()=>{})}}
  if(!src)throw Error('Gambar revisi ini belum punya pratinjau.');
  $('#zt').innerHTML='<span class="no">'+esc(d.no)+'</span> Rev '+esc(d.rev)+' · <span style="color:'+SC[d.status]+'">'+(SL[d.status]||esc(d.status))+'</span>';$('#zt').hidden=false;
- $('#zi').src=src;setZ(0);$('#toast').hidden=true;$('#zd').showModal()}
+ zdoc=d;$('#zr').hidden=!isEng();$('#zi').src=src;setZ(0);$('#toast').hidden=true;$('#zd').showModal()}
+$('#zr').onclick=async()=>{if(!zdoc)return;const b=$('#zr');b.disabled=true;toast('Membuat ulang pratinjau');
+ try{const f=await api('file',{id:zdoc.id}),j=await thumb(unb64(f.pdf));if(!j)throw Error('PDF ini tidak bisa dirender menjadi gambar.');
+  await api('thumb',{id:zdoc.id,img:j,force:1});$('#zi').src='data:image/jpeg;base64,'+j;toast('Pratinjau diperbarui')}
+ catch(e){toast(e.message,1)}finally{b.disabled=false}};
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const d=dn(b.dataset.i),a=b.dataset.a;
  try{if(a==='v')await viewImg(d);
  else if(a==='p'){if(!await need('any'))return;cur=d.id;$('#pwho').textContent=ses.n+(ses.j?' · '+ses.j:'');$('#ppur').value=d.proj||'';$('#pres').innerHTML='';$('#pt').textContent=d.no+' / Rev '+d.rev+' · '+d.title;$('#pm').showModal()}
@@ -468,7 +485,7 @@ $('#save').onclick=async()=>{if(!bytes)return toast('Pilih file PDF terlebih dah
  $('#prog').hidden=false;const mb=(bytes.length/1048576).toFixed(1),t0=Date.now(),pr=()=>{$('#pp').textContent='Mengunggah ('+mb+' MB) '+Math.round((Date.now()-t0)/1000)+' dtk'};$('#pbi').className='ind';pr();window.iv0=setInterval(pr,1000);
  let img='';try{img=await thumb(bytes)}catch(e){}
  const r=await api('save',{pdf:b64(bytes),img,doc:{no:g('no'),title:g('title'),rev:g('rev')||'0',proj:g('proj'),note:g('note'),base:g('base').split(/[?#]/)[0],pages:$('#pg').value,diag:'0'}});
- toast('Rev '+(g('rev')||'0')+' berlaku, disetujui Engineer. Kode '+r.id);await load(true);$('#stage').hidden=true;$('#f').value='';bytes=null;['no','title','note'].forEach(i=>$('#'+i).value='');$('#rev').value='0';$('#fn').textContent='';$('#hint').hidden=true;$('#pvn').hidden=false;$('#pvn').textContent='Pilih file PDF untuk melihat pratinjau stempel.';nav('list')}
+ toast('Rev '+(g('rev')||'0')+' berlaku, disetujui Engineer. Kode '+r.id+(img?'':'. Pratinjau gambar tidak dapat dibuat dari PDF ini'));await load(true);$('#stage').hidden=true;$('#f').value='';bytes=null;['no','title','note'].forEach(i=>$('#'+i).value='');$('#rev').value='0';$('#fn').textContent='';$('#hint').hidden=true;$('#pvn').hidden=false;$('#pvn').textContent='Pilih file PDF untuk melihat pratinjau stempel.';nav('list')}
  catch(e){toast(e.message,1);if(e.code==='auth')openLogin('eng')}finally{clearInterval(window.iv0);$('#prog').hidden=true;bt.disabled=false;bt.textContent='Unggah dan setujui'}};
 
 /* ---------- cetak ---------- */
