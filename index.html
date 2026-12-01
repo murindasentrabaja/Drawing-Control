@@ -499,7 +499,7 @@ async function stamp(d,o){const{rgb,StandardFonts}=PDFLib,pdf=await PDFLib.PDFDo
    g.circ(tx+rr,cy,rr,{color:green});g.line(tx+rr*.5,cy,tx+rr*.85,cy-rr*.38,{thickness:1.9*u,color:wh});g.line(tx+rr*.85,cy-rr*.38,tx+rr*1.5,cy+rr*.42,{thickness:1.9*u,color:wh});
    T('APPROVED',tx+2*rr+7*u,21.5,17,fb,green,mw-2*rr-7*u);T('PT MURINDA SENTRA BAJA  |  DOCUMENT CONTROL',tx,32,6.2,fb,navy,mw);g.rect(tx,top-36.5*u,mw,.6*u,{color:ln});
    [['NO. GAMBAR',d.no,.42],['REV',d.rev,.14],['TANGGAL',d.date,.24],['DISETUJUI','Engineer',.2]].reduce((x,[l,v,pc])=>{T(l,x,44,5,fb,gry);T(v,x,55,10.5,fb,blk,mw*pc-6*u);return x+mw*pc},tx);
-   T('Scan QR atau cek kode '+fc(String(d.id||'-'))+' di '+location.host,tx,64,5.5,f,gry,mw);
+   T('Scan QR untuk cek keaslian dan status revisi',tx,64,5.5,f,gry,mw);
    const by=y0+6*u,bh=SB-12*u,hh=19*u,n=o.view?'NO PRINT':o.preview?'--':String(o.n),s1=o.view?'VIEW ONLY':'CONTROLLED COPY',z1=Math.min(13*u,(bw-14*u)/fb.widthOfTextAtSize(s1,1)),l2=o.view?'SALINAN DIGITAL':'SALINAN NO.',z2=5.5*u,z4=Math.min(16*u,(bw-12*u)/Math.max(1,fb.widthOfTextAtSize(n,1))),s3=fit(f,(o.preview||o.view?today():ts)+' - '+o.who,6*u,bw-10*u),cx=(s,z,ft)=>bx+(bw-ft.widthOfTextAtSize(s,z))/2;
    g.rect(bx,by,bw,bh,{color:wh,borderColor:red,borderWidth:2*u});g.rect(bx,by+bh-hh,bw,hh,{color:red});
    g.text(s1,cx(s1,z1,fb),by+bh-hh/2-z1*.35,{size:z1,font:fb,color:wh});g.text(l2,cx(l2,z2,fb),by+bh-hh-8*u,{size:z2,font:fb,color:gry});
