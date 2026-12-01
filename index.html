@@ -26,9 +26,9 @@ input[type=checkbox]{width:auto}input:focus-visible,select:focus-visible,button:
 .b,.btn{padding:10px 18px;border:0;border-radius:9px;background:var(--pr);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}.b:disabled{opacity:.4;cursor:default}
 .s{background:transparent;color:var(--tx);border:1px solid var(--bd);padding:5px 10px;font-size:12px;font-weight:500;border-radius:8px;cursor:pointer}.s.r{color:var(--bad)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.mu{color:var(--mu);font-size:13px}
-.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}th{font-size:11px;font-weight:600;color:var(--mu)}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.sc{overflow-x:auto;overflow-y:hidden}table{width:100%;border-collapse:collapse}th{font-size:11px;font-weight:600;color:var(--mu)}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
 .tag{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;background:var(--ok);white-space:nowrap}.tag.digantikan{background:var(--wr)}.tag.cabut{background:var(--bad)}
-#stage{position:relative;background:#fff;border:1px solid var(--bd);touch-action:none;margin-top:10px}#cv{display:block}
+#stage{position:relative;background:#fff;box-shadow:0 0 0 1px var(--bd);touch-action:none;margin:10px auto 0}#cv{display:block}
 .bx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;cursor:grab;font-weight:800;border:2px dashed;background:rgba(255,255,255,.85);user-select:none;line-height:1.1}
 .bx[data-k=a]{border-color:#15803d;color:#15803d}.bx[data-k=s]{border-color:#c62828;color:#c62828}
 .hd{background:#fff;padding:14px;text-align:center;border-bottom:4px solid var(--pr)}.hd img{width:220px;max-width:80%}
@@ -143,7 +143,7 @@ $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;bytes=new Uint
  const a3=[[841.9,1190.5],[1190.5,841.9]].some(([w,h])=>Math.abs(w-pw)<8&&Math.abs(h-ph)<8);
  $('#warn').textContent=a3?'Ukuran A3 ✓':'Peringatan: ukuran '+Math.round(pw/2.835)+'×'+Math.round(ph/2.835)+' mm, bukan A3';
  if(!$('#title').value)$('#title').value=f.name.replace(/\.pdf$/i,'');
- const st=$('#stage'),cv=$('#cv');st.hidden=false;const W=Math.min(st.parentElement.clientWidth-2||800,900);sc=W/pw;cv.width=W;cv.height=ph*sc;st.style.width=W+'px';st.style.height=ph*sc+'px';
+ const st=$('#stage'),cv=$('#cv');st.hidden=false;sc=Math.min((st.parentElement.clientWidth||800)/pw,1000/ph);const W=pw*sc;cv.width=W;cv.height=ph*sc;st.style.width=W+'px';st.style.height=ph*sc+'px';
  try{const pg=await(await pdfjsLib.getDocument({data:bytes.slice(0)}).promise).getPage(1),v=pg.getViewport({scale:sc});cv.width=v.width;cv.height=v.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise}
  catch(x){$('#warn').textContent+=' · pratinjau gagal, kertas kosong ditampilkan'}
  place()};
