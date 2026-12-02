@@ -71,6 +71,9 @@ th{font-size:12.5px;font-weight:600;color:var(--mute);background:#f4f6fb;text-al
 td{text-align:left;padding:12px;border-bottom:1px solid var(--rule2);vertical-align:middle}
 tbody tr{transition:background .12s,box-shadow .12s}tbody tr:hover{background:#f6f8fe;box-shadow:inset 3px 0 0 var(--navy)}tbody tr:last-child td{border-bottom:0}
 .no{font-size:20px;font-weight:600;letter-spacing:.02em;color:var(--navy)}.tl{white-space:nowrap}
+.rvn{display:inline-block;min-width:2.4em;text-align:center;padding:3px 10px;border-radius:8px;background:#eef1f9;color:var(--navy);font-weight:700;font-size:13px}
+.kd{font:600 12.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--mute)}
+td.ta{text-align:right}td.jd{min-width:210px}#hist td,#hist th{padding-left:8px;padding-right:8px}table.nt th:nth-child(4),table.nt td:nth-child(4){display:none}
 .tag{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:99px;font-size:12px;font-weight:600;color:var(--ok);background:var(--okbg);white-space:nowrap}
 .tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .tag.digantikan{color:var(--wr);background:var(--wrbg)}.tag.cabut{color:var(--bad);background:var(--badbg)}.tag.menunggu{color:var(--navy);background:var(--infbg)}
@@ -189,7 +192,7 @@ dialog h2{font-size:24px;margin-bottom:4px}
 
 <section class="pg" id="s-list" hidden><h1>Daftar gambar</h1><p class="sub">Daftar induk gambar kerja beserta arsip revisinya. Semua orang dapat melihat gambar; mencetak memerlukan login.</p>
 <div class="pn"><div class="tb"><input id="q" placeholder="Cari nomor, judul, proyek, engineer, atau kode" aria-label="Cari"><select id="fp" aria-label="Proyek"><option value="">Semua proyek</option></select><select id="fs" aria-label="Tampilan"><option value="now">Gambar terkini</option><option value="menunggu">Menunggu persetujuan</option><option value="arsip">Arsip: superseded dan dicabut</option><option value="all">Semua revisi</option></select><select id="fg" aria-label="Pengelompokan"><option value="proj">Kelompokkan per proyek / client</option><option value="">Tanpa pengelompokan</option></select><button class="s" id="gt" type="button" hidden></button></div>
-<div class="sc"><table><thead><tr><th>No / Rev</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead><tbody id="list"></tbody></table></div></div></section>
+<div class="sc"><table><thead><tr><th>No. Gambar</th><th>Rev</th><th>Kode</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead><tbody id="list"></tbody></table></div></div></section>
 
 <section class="pg" id="s-up" hidden><h1>Unggah gambar</h1><p class="sub">Revisi yang diunggah langsung disetujui Engineer dan menggantikan revisi sebelumnya dengan nomor yang sama.</p>
 <div class="pn gate" id="upgate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer atau karyawan departemen Engineering untuk mengunggah gambar.</p><button class="b" data-login="eng">Masuk</button></div>
@@ -231,7 +234,7 @@ dialog h2{font-size:24px;margin-bottom:4px}
 <p class="note">Setiap salinan diberi nomor unik dan dicatat atas nama pencetak. File PDF dikunci: hanya dapat dicetak, tidak dapat disalin atau diubah.</p>
 <div id="pres"></div><div class="row"><button class="b" id="pgo">Buat PDF untuk cetak</button><button class="s lg" id="pc">Tutup</button></div></dialog>
 
-<dialog id="hm" style="width:min(1000px,95vw)"><h2 id="ht"></h2><div class="sc"><table id="hist"></table></div><div class="row"><button class="s lg" id="hc">Tutup</button></div></dialog>
+<dialog id="hm" style="width:min(1240px,97vw)"><h2 id="ht"></h2><div class="sc"><table id="hist"></table></div><div class="row"><button class="s lg" id="hc" autofocus>Tutup</button></div></dialog>
 <dialog id="dbd"><h2>Status sistem</h2><dl class="kv" id="dbk"></dl><div class="row"><button class="b" id="dbr">Sinkronkan sekarang</button><button class="s lg" id="dbc">Tutup</button></div></dialog>
 <div id="tip" hidden></div><div id="toast" hidden></div>
 
@@ -449,33 +452,38 @@ function chartStatus(){const o=['aktif','digantikan','cabut','menunggu'],c=o.map
  if(!t){$('#cst').innerHTML='<p class="empty">Belum ada gambar.</p>';return}
  $('#cst').innerHTML='<div class="seg" role="img" aria-label="'+c.map(x=>SL[x[0]]+' '+x[1]).join(', ')+'">'+c.map(x=>'<i style="flex:'+x[1]+';background:'+SC[x[0]]+'" data-tip="'+SL[x[0]]+': '+x[1]+'"></i>').join('')+'</div><div class="lgd">'+c.map(x=>'<div><i style="background:'+SC[x[0]]+'"></i>'+SL[x[0]]+'<b>'+x[1]+'</b></div>').join('')+'</div>'}
 function recent(){const l=D.filter(d=>d.status==='aktif').sort((a,b)=>b.at-a.at).slice(0,6);
- $('#recent').innerHTML='<thead><tr><th>No / Rev</th><th>Judul</th><th class="hm">Tanggal</th></tr></thead><tbody>'+(l.map(d=>'<tr><td class="tl"><span class="no">'+esc(d.no)+'</span> <span class="mu">Rev '+esc(d.rev)+'</span></td><td>'+esc(d.title)+'<div class="mu">'+esc(d.proj)+'</div></td><td class="hm tl">'+esc(d.date)+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">Belum ada gambar berlaku.</td></tr>')+'</tbody>'}
+ $('#recent').innerHTML='<thead><tr><th>No / Rev</th><th>Judul</th><th class="hm">Tanggal</th></tr></thead><tbody>'+(l.map(d=>'<tr><td class="tl"><span class="no">'+esc(d.no)+'</span> <span class="rvn">Rev '+esc(d.rev)+'</span></td><td>'+esc(d.title)+'<div class="mu">'+esc(d.proj)+'</div></td><td class="hm tl">'+esc(d.date)+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">Belum ada gambar berlaku.</td></tr>')+'</tbody>'}
 const AV={diunggah:'mengunggah',disetujui:'menyetujui',digantikan:'menggantikan',cetak:'mencetak',dicabut:'mencabut',dihapus:'menghapus',masuk:'masuk ke sistem'};
 function feed(){$('#actp').hidden=!isEng();if(!isEng())return;
  $('#feed').innerHTML=A.slice(0,8).map(l=>'<li><span class="mu">'+fmt(l.at)+'</span><span><b>'+esc(l.who)+'</b> '+esc(AV[l.act]||l.act)+(l.no?' <b>'+esc(l.no)+'</b> Rev '+esc(l.rev):'')+(l.note?' <span class="mu">· '+esc(l.note)+'</span>':'')+'</span></li>').join('')||'<li class="mu">Belum ada aktivitas.</li>'}
 function filters(){const nos=[...new Set(D.map(d=>d.no))],pj=[...new Set(D.map(d=>d.proj).filter(Boolean))].sort((a,b)=>a.localeCompare(b)),sel=$('#fp').value;
  $('#nos').innerHTML=nos.map(n=>'<option value="'+esc(n)+'">').join('');$('#projs').innerHTML=pj.map(n=>'<option value="'+esc(n)+'">').join('');
  $('#fp').innerHTML='<option value="">Semua proyek</option>'+pj.map(n=>'<option>'+esc(n)+'</option>').join('');$('#fp').value=pj.includes(sel)?sel:''}
-const tr=(d,h)=>{const ac=d.status==='aktif',pn=d.status==='menunggu',i=' data-i="'+d.id+'"',b=(a,t,x)=>'<button class="s'+(x?' r':'')+'" data-a="'+a+'"'+i+'>'+t+'</button> ',pb=(a,t)=>'<button class="b sm" data-a="'+a+'"'+i+'>'+t+'</button> ',e=isEng();
- return '<tr><td class="tl"><span class="no">'+esc(d.no)+'</span> <span class="mu">Rev '+esc(d.rev)+'</span><div class="mu">Kode '+esc(d.id)+'</div></td><td>'+esc(d.title)+'<div class="mu">'+esc(d.proj)+(d.note?' · '+esc(d.note):'')+'</div></td>'
-  +'<td class="hm">'+(d.by?'Engineer<div class="mu">'+esc(d.date)+'</div>':'<span class="mu">Belum disetujui</span>')+'</td>'
+const sameT=d=>String(d.title).trim().toLowerCase()===String(d.no).trim().toLowerCase(),   // judul sama dengan nomor: tidak perlu diulang
+ dshort=s=>{const t=s&&new Date(s+'T00:00:00');return t&&!isNaN(t)?t.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):(s||'-')},
+ nt=(t,l,g)=>t.classList.toggle('nt',!!g&&!l.some(d=>!sameT(d)||d.note));   // sembunyikan kolom Judul bila isinya hanya pengulangan
+const tr=(d,h,g)=>{const ac=d.status==='aktif',pn=d.status==='menunggu',i=' data-i="'+d.id+'"',b=(a,t,x)=>'<button class="s'+(x?' r':'')+'" data-a="'+a+'"'+i+'>'+t+'</button> ',pb=(a,t)=>'<button class="b sm" data-a="'+a+'"'+i+'>'+t+'</button> ',e=isEng();
+ const sub=[g?'':d.proj,d.note].filter(Boolean).map(esc).join(' · '),jd=(sameT(d)?'':'<div>'+esc(d.title)+'</div>')+(sub?'<div class="mu">'+sub+'</div>':'')||'<span class="mu">-</span>';
+ return '<tr><td class="tl"><span class="no">'+esc(d.no)+'</span></td><td><span class="rvn">'+esc(d.rev)+'</span></td><td class="tl"><code class="kd">'+esc(fc(d.id))+'</code></td><td class="jd">'+jd+'</td>'
+  +'<td class="hm tl"'+(d.by?' title="Disetujui Engineer"':'')+'>'+(d.by?esc(dshort(d.date)):'<span class="mu">Belum disetujui</span>')+'</td>'
   +'<td><span class="tag '+esc(d.status)+'">'+(SL[d.status]||esc(d.status))+'</span>'+(d.status==='digantikan'&&(d.sby||d.sat)?'<div class="mu">'+(d.sby?'oleh Rev '+esc(d.sby):'')+(d.sat?' · '+fmt(d.sat):'')+'</div>':'')+'</td><td class="hm">'+esc(d.np||0)+'</td>'
-  +'<td class="tl">'+b('v','Lihat')+(ac?pb('p','Cetak'):'')+(e&&ac&&!h?b('n','Revisi baru'):'')+(e&&(pn||d.status==='cabut')?pb('ok',pn?'Setujui':'Aktifkan'):'')+(h?(e?b('f','PDF')+(ac?b('c','Cabut',1):'')+b('x','Hapus',1):''):b('h','Riwayat ('+by_no(d.no).length+')'))+b('l','Tautan')+'</td></tr>'};
+  +'<td class="tl ta">'+b('v','Lihat')+(ac?pb('p','Cetak'):'')+(e&&ac&&!h?b('n','Revisi baru'):'')+(e&&(pn||d.status==='cabut')?pb('ok',pn?'Setujui':'Aktifkan'):'')+(h?(e?b('f','PDF')+(ac?b('c','Cabut',1):'')+b('x','Hapus',1):''):b('h','Riwayat ('+by_no(d.no).length+')'))+b('l','Tautan')+'</td></tr>'};
 const NOPJ='Tanpa proyek',GC=new Set((()=>{try{return JSON.parse(SSg('kg_gc')||'[]')}catch(e){return[]}})());
 function list(){const q=$('#q').value.toLowerCase(),f=$('#fs').value,fp=$('#fp').value;let r=D.slice();
  if(f==='now'){const m={};D.forEach(d=>{const o=m[d.no];if(!o||(o.status!=='aktif'&&(d.status==='aktif'||+d.at>+o.at)))m[d.no]=d});r=Object.values(m)}
  else if(f==='menunggu')r=D.filter(d=>d.status==='menunggu');else if(f==='arsip')r=D.filter(d=>d.status==='digantikan'||d.status==='cabut');
  if(fp)r=r.filter(d=>d.proj===fp);
- r=r.filter(d=>(d.no+d.title+d.proj+d.eng+d.by+d.id).toLowerCase().includes(q)).sort((a,b)=>a.no.localeCompare(b.no)||b.at-a.at);
+ r=r.filter(d=>(d.no+d.title+d.proj+d.eng+d.by+d.id+fc(d.id)).toLowerCase().includes(q)).sort((a,b)=>a.no.localeCompare(b.no)||b.at-a.at);
 const fg=$('#fg').value,g={};let h;
+ nt($('#list').parentElement,r,fg==='proj'&&r.length);const cs=$('#list').parentElement.classList.contains('nt')?7:8;
  if(fg==='proj'&&r.length){r.forEach(d=>{const k=d.proj||NOPJ;(g[k]=g[k]||[]).push(d)});
   const ks=Object.keys(g).sort((a,b)=>a===NOPJ?1:b===NOPJ?-1:a.localeCompare(b));
   h=ks.map(k=>{const l=g[k],open=!!q||!GC.has(k),nn=new Set(l.map(d=>d.no)).size,ak=l.filter(d=>d.status==='aktif').length,mn=l.filter(d=>d.status==='menunggu').length;
-   return '<tr class="gh'+(open?'':' cl')+'" data-g="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+open+'"><td colspan="6"><span class="gc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><b>'+esc(k)+'</b><span class="gn">'+nn+' gambar</span>'+(ak?'<span class="gp ok">'+ak+' berlaku</span>':'')+(mn?'<span class="gp wr">'+mn+' menunggu</span>':'')+'</td></tr>'+(open?l.map(d=>tr(d)).join(''):'')}).join('');
+   return '<tr class="gh'+(open?'':' cl')+'" data-g="'+esc(k)+'" tabindex="0" role="button" aria-expanded="'+open+'"><td colspan="'+cs+'"><span class="gc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><b>'+esc(k)+'</b><span class="gn">'+nn+' gambar</span>'+(ak?'<span class="gp ok">'+ak+' berlaku</span>':'')+(mn?'<span class="gp wr">'+mn+' menunggu</span>':'')+'</td></tr>'+(open?l.map(d=>tr(d,0,1)).join(''):'')}).join('');
   $('#gt').textContent=ks.some(k=>!GC.has(k))?'Ciutkan semua':'Buka semua'}
  else h=r.map(d=>tr(d)).join('');
  $('#gt').hidden=!(fg==='proj'&&r.length);
- $('#list').innerHTML=h||'<tr><td colspan="6" class="empty">Tidak ada data yang cocok.</td></tr>'}
+ $('#list').innerHTML=h||'<tr><td colspan="'+cs+'" class="empty">Tidak ada data yang cocok.</td></tr>'}
 // grup proyek / client: status buka-tutup diingat selama sesi browser
 const gsave=()=>SSs('kg_gc',JSON.stringify([...GC])),
  gtog=k=>{GC.has(k)?GC.delete(k):GC.add(k);gsave();list();const e=$$('.gh').find(x=>x.dataset.g===k);if(e)e.focus()};
@@ -484,8 +492,8 @@ $('#list').addEventListener('keydown',e=>{const h=e.target.closest('.gh');if(h&&
 $('#gt').onclick=()=>{const ks=[...new Set(D.map(d=>d.proj||NOPJ))],buka=ks.some(k=>!GC.has(k));GC.clear();if(buka)ks.forEach(k=>GC.add(k));gsave();list()};
 $('#fg').value=LSg('kg_fg')??'proj';$('#fg').onchange=()=>{LSs('kg_fg',$('#fg').value);list()};
 $('#q').oninput=$('#fs').onchange=$('#fp').onchange=list;
-const rh=no=>{if($('#hm').open){const l=by_no(no);l.length?$('#hist').innerHTML=HH+'<tbody>'+l.map(x=>tr(x,1)).join('')+'</tbody>':$('#hm').close()}},rl=async no=>{await load(true);rh(no)};
-const HH='<thead><tr><th>No / Rev</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead>';
+const rh=no=>{if($('#hm').open){const l=by_no(no);l.length?($('#hist').innerHTML=HH+'<tbody>'+l.map(x=>tr(x,1,1)).join('')+'</tbody>',nt($('#hist'),l,1)):$('#hm').close()}},rl=async no=>{await load(true);rh(no)};
+const HH='<thead><tr><th>No. Gambar</th><th>Rev</th><th>Kode</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead>';
 function logs(){const q=$('#lq').value.toLowerCase(),th='<thead><tr><th>Waktu</th><th>Gambar</th><th>Salinan</th><th>Pencetak</th><th class="hm">Departemen</th><th>Keperluan</th></tr></thead>',
  row=p=>{const d=dn(p.doc);return '<tr><td class="tl">'+fmt(p.at)+'</td><td class="tl"><span class="no">'+esc(d.no||'(dihapus)')+'</span> <span class="mu">'+esc(d.rev?'Rev '+d.rev:'')+'</span></td><td>No. '+esc(p.n)+'</td><td>'+esc(p.who)+'</td><td class="hm">'+esc(p.dept)+'</td><td>'+esc(p.purpose)+'</td></tr>'},
  r=P.filter(p=>{const d=dn(p.doc);return (p.who+p.dept+p.purpose+(d.no||'')+(d.title||'')).toLowerCase().includes(q)});
@@ -574,7 +582,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
  try{if(a==='v')await viewImg(d);
  else if(a==='p'){if(!await need('any'))return;cur=d.id;$('#pwho').textContent=ses.n+(ses.j?' · '+ses.j:'');$('#ppur').value=d.proj||'';$('#pres').innerHTML='';$('#pt').textContent=d.no+' / Rev '+d.rev+' · '+d.title;$('#pm').showModal()}
  else if(a==='l'){await navigator.clipboard.writeText(viewUrl(d));toast('Tautan gambar disalin')}
- else if(a==='h'){$('#ht').textContent='Riwayat revisi · '+d.no;$('#hist').innerHTML=HH+'<tbody>'+by_no(d.no).map(x=>tr(x,1)).join('')+'</tbody>';$('#hm').showModal()}
+ else if(a==='h'){$('#ht').textContent='Riwayat revisi · '+d.no;const l=by_no(d.no);$('#hist').innerHTML=HH+'<tbody>'+l.map(x=>tr(x,1,1)).join('')+'</tbody>';nt($('#hist'),l,1);$('#hm').showModal()}
  else{if(!await need('eng'))return;
   if(a==='n')up(d);
   else if(a==='f')await arch(d);
