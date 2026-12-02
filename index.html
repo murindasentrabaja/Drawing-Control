@@ -131,10 +131,6 @@ dialog h2{font-size:24px;margin-bottom:4px}
 .cd{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 14px;border-radius:12px;background:#f4f6fb;border:1px dashed #b3bdd8}
 .cd small{display:block;font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--mute)}.cd code{display:block;margin-top:2px;font:600 18px/1.25 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;overflow-wrap:anywhere}
 .cd button{margin-left:auto;flex:none;border:1px solid var(--rule);background:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;color:var(--navy);cursor:pointer}.cd button:hover{background:#eef2ff}
-.ck{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.ck li{display:flex;align-items:center;gap:7px;padding:6px 14px 6px 7px;border-radius:99px;font-size:13.5px;font-weight:600;background:var(--okbg);color:var(--ok)}
-.ck svg{flex:none;width:18px;height:18px;padding:3px;border-radius:50%;stroke:#fff;fill:none;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;background:var(--ok)}
-.ck .n{background:var(--badbg);color:var(--bad)}.ck .n svg{background:var(--bad)}
 .vc{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:18px;box-shadow:var(--sh)}.vc>h3{font-size:20px;letter-spacing:.01em;margin:0 0 12px}
 .vk{display:grid;grid-template-columns:1fr 1fr;margin:0;border:1px solid var(--rule2);border-radius:14px;overflow:hidden}
 .vk>div{min-width:0;padding:12px 16px;border-top:1px solid var(--rule2)}.vk>div:nth-child(-n+2){border-top:0}.vk .f{grid-column:1/-1}
@@ -396,7 +392,8 @@ async function verify(id){const b=$('#vbox'),c=$('#cek');c.className='';clearInt
    box=(k,t,s)=>'<div class="vs" data-s="'+({ok:'VERIFIED',w2:'CAUTION',x:'INVALID'}[k])+'"><div class="ic">'+sv(k)+'</div><div class="vt"><small>HASIL VERIFIKASI</small><h2>'+t+'</h2><p>'+s+'</p></div></div>',
    dtf=s=>{const d=s&&new Date(String(s).length>10?+s:s+'T00:00:00');return d&&!isNaN(d)?d.toLocaleDateString('id-ID',{dateStyle:'long'}):(s||'-')},
    clk=()=>new Date().toLocaleString('id-ID',{dateStyle:'long',timeStyle:'medium'}),
-   trust='',
+   // jam berjalan: tangkapan layar atau halaman tiruan mudah dikenali
+   trust='<div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Waktu saat ini</span><time id="lt">'+clk()+'</time></div>',
    foot='<div class="vf"><span class="vb"><button id="rc">Periksa ulang</button><button id="cp">Salin tautan</button><a href="'+esc(here())+'">Buka sistem</a></span></div>',
    tip=m=>'<div class="tp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>'+m+'</span></div>',
    end=()=>{$('#rc').onclick=()=>verify(id);verify.iv=setInterval(()=>{const e=$('#lt');if(e)e.textContent=clk()},1000)};
@@ -409,11 +406,9 @@ async function verify(id){const b=$('#vbox'),c=$('#cek');c.className='';clearInt
    else{k='x';t='DICABUT';s='Gambar ini sudah dicabut. Jangan gunakan.'}
    c.className=k;
    const ok=r.status==='aktif'&&r.intact!==false,cl=(l,v,f)=>'<div'+(f?' class="f"':'')+'><dt>'+l+'</dt><dd>'+v+'</dd></div>',
-    rows=[['Terdaftar',1]].concat(typeof r.intact==='boolean'?[['Data utuh',r.intact]]:[],[['Revisi berlaku',ok],['Disetujui Engineer',!!r.by],['Boleh dicetak',ok]]),
-    chk='<ul class="ck">'+rows.map(x=>'<li class="'+(x[1]?'y':'n')+'">'+sv(x[1]?'ok':'x')+'<span>'+x[0]+'</span></li>').join('')+'</ul>',
     card='<section class="dc"><small class="eb">NOMOR GAMBAR</small><div class="no">'+esc(r.no)+'</div><p class="ti">'+esc(r.title)+'</p><div class="tg"><span class="rv">Rev '+esc(r.rev)+'</span><span class="rv">'+esc(STT[r.status]||r.status)+'</span></div><div class="cd"><div><small>KODE VERIFIKASI</small><code>'+esc(fc(id))+'</code></div><button id="cc" type="button">Salin</button></div></section>',
     hist=(r.hist||[]).length>1?'<section class="vc"><h3>Riwayat revisi</h3><ol class="rl">'+r.hist.map(h=>'<li class="'+esc(h.status)+(h.rev===r.rev?' me':'')+'"><b>Rev '+esc(h.rev)+'</b><span>'+(STT[h.status]||esc(h.status))+(h.date?' · '+esc(dtf(h.date)):'')+'</span>'+(h.rev===r.rev?'<em>Yang Anda periksa</em>':'')+'</li>').join('')+'</ol></section>':'';
-   b.innerHTML=box(k,t,s)+(r.found?card+chk+'<section class="vc"><h3>Data dokumen</h3><dl class="vk">'
+   b.innerHTML=box(k,t,s)+(r.found?card+'<section class="vc"><h3>Data dokumen</h3><dl class="vk">'
     +(r.proj?cl('Proyek',esc(r.proj),1):'')+cl('Disetujui oleh',r.by?'Engineer':'-')+cl('Tanggal disetujui',esc(dtf(r.date)))+cl('Salinan tercetak',esc(r.prints))
     +(r.at?cl('Diunggah',esc(dtf(r.at))):'')+(r.status==='digantikan'&&r.aktifRev?cl('Revisi yang berlaku sekarang','Rev '+esc(r.aktifRev),1):'')+(r.note?cl('Catatan revisi',esc(r.note),1):'')+'</dl></section>'+hist
     +tip(ok?'Cocokkan nomor gambar, revisi, dan kode di atas dengan stempel pada gambar cetak. Bila berbeda, hentikan pemakaian dan hubungi Engineering.':'Gambar ini tidak boleh dipakai untuk produksi. Minta salinan revisi yang berlaku kepada Engineering.'):tip('Pastikan QR dipindai dari gambar cetak resmi. Bila kode tetap tidak dikenali, hentikan pemakaian dan laporkan ke Engineering.'))+trust+foot;
