@@ -730,6 +730,8 @@ const APR={name:'Titus Krisna Dwi Laksana',title:'Kepala Departemen Engineering'
 // m = jarak minimum dari tepi gambar (cm). pad = ruang kosong minimum di sekeliling stempel (cm).
 // Letak dicari otomatis: dari sudut yang diutamakan, stempel digeser ke ruang kosong terdekat sehingga tidak menimpa garis atau tulisan gambar.
 const STAMP_CFG={w:6,h:1.5,m:1,pad:.15,pos:'tr'},PT_CM=72/2.54;
+// blok stempel dokumen kontrol ringkas di DALAM lembar (ukuran halaman tidak berubah): lebar BW*u, tinggi BH*u; u mengikuti ukuran kertas (A3 = 0,9)
+const BW=560,BH=90,bandU=g=>.9*Math.max(.7,Math.min(1.5,Math.max(g.Wv,g.Hv)/1190.5));
 // peta "tinta" halaman (piksel bukan putih) + tabel jumlah kumulatif agar luas tinta di sebuah persegi bisa dihitung seketika
 async function inkMap(doc,n,sc){
  const pg=await doc.getPage(n),vp=pg.getViewport({scale:sc}),w=Math.ceil(vp.width),h=Math.ceil(vp.height),c=document.createElement('canvas');
@@ -749,12 +751,12 @@ function pickSpot(M,Wv,Hv,SW,SH,SM,pad,pos){
   if(!best||bk<best.bk||(bk===best.bk&&ds<best.ds))best={x,y,bk,ds}}
  return best?{x:best.x/kx,y:Hv-(best.y+sh)/ky,free:best.bk===0}:null}
 async function stampSpots(pdf,o,d,ap){
- const out=[];if(!ap)return out;
- const C=STAMP_CFG,SW=C.w*PT_CM,SH=C.h*PT_CM,SM=C.m*PT_CM,pd=C.pad*PT_CM,pages=pdf.getPages(),want=pages.map((p,i)=>!i||(!o.first&&d.pages==='all'));
+ const out=[];
+ const C=STAMP_CFG,SM=C.m*PT_CM,pd=C.pad*PT_CM,pages=pdf.getPages(),want=pages.map((p,i)=>!i||(!o.first&&d.pages==='all'));
  let doc=null;
  try{if(typeof pdfjsLib!=='undefined'&&want.some(Boolean))doc=await pdfjsLib.getDocument({data:o.src.slice(0)}).promise}catch(e){doc=null}
  for(let i=0;i<pages.length;i++){if(!want[i])continue;
-  const g=frame(pages[i],0);let sp={x:C.pos[1]==='r'?g.Wv-SW-SM:SM,y:C.pos[0]==='t'?g.Hv-SH-SM:SM};   // cadangan: sudut yang diutamakan
+  const g=frame(pages[i],0),u=bandU(g),SW=BW*u,SH=BH*u+(ap?3*u+C.h*PT_CM:0);let sp={x:C.pos[1]==='r'?g.Wv-SW-SM:SM,y:C.pos[0]==='t'?g.Hv-SH-SM:SM};   // cadangan: sudut yang diutamakan
   if(doc){try{const M=await inkMap(doc,i+1,Math.min(2,2200/Math.max(g.Wv,g.Hv))),r=pickSpot(M,g.Wv,g.Hv,SW,SH,SM,pd,C.pos);if(r)sp=r}catch(e){}}
   out[i]=sp}
  if(doc)try{doc.destroy()}catch(e){}
@@ -833,13 +835,14 @@ async function stamp(d,o){const{rgb,StandardFonts,LineCapStyle}=PDFLib,pdf=await
    const ap=st==='aktif'||!!d.by,imS=ap?await pdf.embedPng(unb64(APR.stamp)):null,imG=ap?await pdf.embedPng(unb64(APR.sign)):null;
    const SPOT=await stampSpots(pdf,o,d,ap);   // letak stempel per halaman: ruang kosong terdekat dari sudut yang diutamakan
    pdf.getPages().forEach((p,i)=>{
-    const g0=frame(p,0),u=1.6*Math.max(.7,Math.min(1.5,Math.max(g0.Wv,g0.Hv)/1190.5));
+    const g0=frame(p,0),u=bandU(g0);
     if(o.view&&WMK)wmk(g0,WMK);                       // semua halaman: cap SUPERSEDED / NOT APPROVED / REVOKED
     if(i&&(o.first||d.pages!=='all'))return;
     // pita stempel: QR dengan sudut siku, status besar, data bertabel, lencana rilis, dan kotak salinan bergaya cap karet
-    const SB=90*u,g=frame(p,SB),{Wv,Hv}=g;
-    g.grow();const y0=Hv,top=y0+SB,T=(s,x,dy,z,ft,col,m)=>g.text(m?fit(ft,s,z*u,m):t(s),x,top-dy*u,{size:z*u,font:ft,color:col});
-    g.rect(0,y0,Wv,SB,{color:rgb(.965,.972,.992)});g.rect(0,y0,Wv,1.8*u,{color:navy});g.rect(0,y0,7*u,SB,{color:navy});g.rect(7*u,y0,2.2*u,SB,{color:TH[1]});
+    const SB=BH*u,Wv=BW*u,g1=frame(p,0),sp0=SPOT[i],ox=sp0.x,oy=sp0.y,   // blok digambar relatif ke letak bebas yang dipilih
+     g={rect:(x,y,w,h,o)=>g1.rect(x+ox,y+oy,w,h,o),line:(a,b,c,e,o)=>g1.line(a+ox,b+oy,c+ox,e+oy,o),circ:(x,y,r,o)=>g1.circ(x+ox,y+oy,r,o),img:(im,x,y,w,h)=>g1.img(im,x+ox,y+oy,w,h),path:(x,y,s,o)=>g1.path(x+ox,y+oy,s,o),text:(q,x,y,o)=>g1.text(q,x+ox,y+oy,o)};
+    const y0=0,top=SB,T=(s,x,dy,z,ft,col,m)=>g.text(m?fit(ft,s,z*u,m):t(s),x,top-dy*u,{size:z*u,font:ft,color:col});
+    g.rect(0,y0,Wv,SB,{color:rgb(.965,.972,.992),borderColor:navy,borderWidth:.8*u});g.rect(0,y0,Wv,1.8*u,{color:navy});g.rect(0,y0,7*u,SB,{color:navy});g.rect(7*u,y0,2.2*u,SB,{color:TH[1]});
     const qs=60*u,c=qs/N,qx=22*u,qy=y0+(SB-qs)/2,pd=5*u,k=7*u,w=1.6*u,br=(x,y,a,b)=>{g.rect(a>0?x:x-k,b>0?y:y-w,k,w,{color:navy});g.rect(a>0?x:x-w,b>0?y:y-k,w,k,{color:navy})};
     g.rect(qx-pd,qy-pd,qs+2*pd,qs+2*pd,{color:wh});br(qx-pd,qy-pd,1,1);br(qx+qs+pd,qy-pd,-1,1);br(qx-pd,qy+qs+pd,1,-1);br(qx+qs+pd,qy+qs+pd,-1,-1);
     for(let r=0;r<N;r++){let j=0;while(j<N){if(q.isDark(r,j)){let k2=j;while(k2<N&&q.isDark(r,k2))k2++;g.rect(qx+j*c,qy+qs-(r+1)*c,(k2-j)*c+.15,c+.15,{color:blk});j=k2}else j++}}
@@ -883,7 +886,7 @@ async function stamp(d,o){const{rgb,StandardFonts,LineCapStyle}=PDFLib,pdf=await
      g.text(APR.title,ca(APR.title,tz,f),by+4.6*u,{size:tz,font:f,color:gry})}
     else{const e='BELUM DISETUJUI',ez=Math.min(6.4*u,(aw-8*u)/fb.widthOfTextAtSize(e,1));g.text(e,ca(e,ez,fb),by+(bh-ah)/2-ez*.35,{size:ez,font:fb,color:gry})}
     // stempel Plant Engineer: hanya stempelnya, di dalam area gambar (di bawah pita), hanya untuk gambar yang disetujui
-    if(ap&&SPOT[i])g.img(imS,SPOT[i].x,SPOT[i].y,STAMP_CFG.w*PT_CM,STAMP_CFG.h*PT_CM)});
+    if(ap)g.img(imS,Wv-STAMP_CFG.w*PT_CM,SB+3*u,STAMP_CFG.w*PT_CM,STAMP_CFG.h*PT_CM)});
    if(o.preview||(o.view&&!o.lock))return pdf.save();
    lock(pdf,!!o.view);return pdf.save({useObjectStreams:false})}
 
