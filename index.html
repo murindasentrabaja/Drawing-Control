@@ -342,9 +342,9 @@ body.hs #toast{bottom:92px}
 <div class="upg" id="prog" hidden aria-live="polite"><ol class="ups" id="ups"><li>Siapkan</li><li>Kirim ke server</li><li>Gabungkan dan setujui</li></ol>
 <div class="upb"><i id="pbi"></i></div><div class="upn"><b id="ppc">0%</b><span id="pp"></span></div><p class="mu" id="pps"></p><div class="upc" id="upc"></div></div></div></div></section>
 
-<section class="pg" id="s-log" hidden><h1>Riwayat cetak</h1><p class="sub">Siapa mencetak gambar apa, untuk keperluan apa, dan kapan.</p>
+<section class="pg" id="s-log" hidden><h1>Riwayat cetak</h1><p class="sub">Siapa mencetak gambar apa, untuk keperluan apa, dan kapan. Buat transmittal sebagai bukti bahwa gambar sudah dicetak.</p>
 <div class="pn gate" id="lggate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer atau karyawan departemen Engineering untuk melihat riwayat cetak dan log aktivitas.</p><button class="b" data-login="eng">Masuk</button></div>
-<div id="lgbody" hidden><div class="pn"><div class="tb"><input id="lq" placeholder="Cari pencetak, departemen, gambar, atau keperluan" aria-label="Cari riwayat cetak"><button class="s lg" id="csv">Ekspor CSV</button></div><div class="sc"><table id="log"></table></div></div>
+<div id="lgbody" hidden><div class="pn"><p class="mu" style="margin:0 0 10px">Klik <b>Transmittal</b> pada baris untuk membuat bukti cetak satu salinan, atau centang beberapa salinan milik satu pencetak lalu klik <b>Buat transmittal</b>. Tanda tangan pencetak berupa QR dari kolom Digital Sign.</p><p class="mu" id="tmmsg" hidden style="margin:0 0 10px;color:var(--bad)"></p><div class="tb"><input id="lq" placeholder="Cari pencetak, departemen, gambar, atau keperluan" aria-label="Cari riwayat cetak"><button class="b" id="tmgo" disabled>Buat transmittal</button><button class="s lg" id="csv">Ekspor CSV</button></div><div class="sc"><table id="log"></table></div></div>
 <div class="pn"><div class="ph"><h2>Log aktivitas</h2></div><div class="sc"><table id="alog"></table></div></div></div></section>
 <section class="pg" id="s-ret" hidden><h1>Penarikan gambar</h1><p class="sub">Setiap salinan cetak dari revisi yang sudah digantikan atau dicabut harus ditarik dari lapangan. Catat disposisi tiap salinan: ditarik, dimusnahkan, dipertahankan sementara, atau hilang.</p>
 <div class="pn gate" id="rtgate"><h2>Khusus Engineering</h2><p>Masuk sebagai engineer untuk mencatat penarikan salinan gambar.</p><button class="b" data-login="eng">Masuk</button></div>
@@ -382,6 +382,7 @@ body.hs #toast{bottom:92px}
 <p class="note">Setiap gambar tetap mendapat nomor salinan sendiri dan tercatat di Riwayat cetak atas nama Anda. Tiap gambar dibuat sebagai file PDF sendiri (tidak digabung), bernama sesuai nomor gambar, revisi, dan nomor salinan. File PDF dikunci: hanya dapat dicetak, tidak dapat disalin atau diubah.</p>
 <div id="bmr"></div><div class="row"><button class="b" id="bmg">Buat PDF untuk cetak</button><button class="s lg" id="bmc">Tutup</button></div></dialog>
 
+<dialog id="td"><h2>Transmittal bukti cetak</h2><p class="mu" id="tds" style="margin:0"></p><div id="tdr"></div><div class="row"><button class="s lg" id="tdc">Tutup</button></div></dialog>
 <dialog id="hm" style="width:min(1240px,97vw)"><h2 id="ht"></h2><div class="sc"><table id="hist"></table></div><div class="row"><button class="s lg" id="hc" autofocus>Tutup</button></div></dialog>
 <dialog id="dbd"><h2>Status sistem</h2><dl class="kv" id="dbk"></dl><div class="row"><button class="b" id="dbr">Sinkronkan sekarang</button><button class="s lg" id="dbc">Tutup</button></div></dialog>
 <div id="tip" hidden></div><div id="toast" hidden></div>
@@ -753,12 +754,151 @@ $('#fg').value=LSg('kg_fg')??'proj';$('#fg').onchange=()=>{LSs('kg_fg',$('#fg').
 $('#q').oninput=$('#fs').onchange=$('#fp').onchange=list;
 const rh=no=>{if($('#hm').open){const l=by_no(no);l.length?($('#hist').innerHTML=HH+'<tbody>'+l.map(x=>tr(x,1,1)).join('')+'</tbody>',nt($('#hist'),l,1)):$('#hm').close()}},rl=async no=>{await load(true);rh(no)};
 const HH='<thead><tr><th>No. Gambar</th><th>Rev</th><th>Kode</th><th>Judul · Proyek</th><th class="hm">Disetujui</th><th>Status</th><th class="hm">Cetak</th><th></th></tr></thead>';
-function logs(){const q=$('#lq').value.toLowerCase(),th='<thead><tr><th>Waktu</th><th>Gambar</th><th>Salinan</th><th>Pencetak</th><th class="hm">Departemen</th><th>Keperluan</th></tr></thead>',
- row=p=>{const d=dn(p.doc);return '<tr><td class="tl">'+fmt(p.at)+'</td><td class="tl"><span class="no">'+esc(d.no||'(dihapus)')+'</span> <span class="mu">'+esc(d.rev?'Rev '+d.rev:'')+'</span></td><td>No. '+esc(p.n)+'</td><td>'+esc(p.who)+'</td><td class="hm">'+esc(p.dept)+'</td><td>'+esc(p.purpose)+'</td></tr>'},
+/* ---------- transmittal bukti cetak: pilihan baris dan format waktu (v3.8) ---------- */
+const TSEL=new Set(),TRMAX=60,tkey=p=>(p.uid||'')+'|'+String(p.who||'').toLowerCase(),
+ BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],
+ wib=t=>{const d=new Date(+t+252e5);return{d:pad(d.getUTCDate())+' '+BLN[d.getUTCMonth()]+' '+d.getUTCFullYear(),h:pad(d.getUTCHours())+'.'+pad(d.getUTCMinutes())+' WIB'}};
+function logs(){const q=$('#lq').value.toLowerCase(),th='<thead><tr><th><input type="checkbox" data-tall aria-label="Pilih semua baris yang tampil"></th><th>Waktu</th><th>Gambar</th><th>Salinan</th><th>Pencetak</th><th class="hm">Departemen</th><th>Keperluan</th><th>Bukti</th></tr></thead>',
+ row=p=>{const d=dn(p.doc),k=!!d.id;return '<tr><td>'+(k?'<input type="checkbox" data-t="'+esc(p.id)+'" aria-label="Pilih salinan"'+(TSEL.has(p.id)?' checked':'')+'>':'')+'</td><td class="tl">'+fmt(p.at)+'</td><td class="tl"><span class="no">'+esc(d.no||'(dihapus)')+'</span> <span class="mu">'+esc(d.rev?'Rev '+d.rev:'')+'</span></td><td>No. '+esc(p.n)+'</td><td>'+esc(p.who)+'</td><td class="hm">'+esc(p.dept)+'</td><td>'+esc(p.purpose)+'</td><td class="tl">'+(k?'<button class="s" data-tm="'+esc(p.id)+'">Transmittal</button>':'<span class="mu" title="Gambar sudah dihapus dari sistem">-</span>')+'</td></tr>'},
  r=P.filter(p=>{const d=dn(p.doc);return (p.who+p.dept+p.purpose+(d.no||'')+(d.title||'')).toLowerCase().includes(q)});
- $('#log').innerHTML=th+'<tbody>'+(r.map(row).join('')||'<tr><td colspan="6" class="empty">Belum ada catatan cetak.</td></tr>')+'</tbody>';
- $('#alog').innerHTML='<thead><tr><th>Waktu</th><th>Aktivitas</th><th>Gambar</th><th>Oleh</th><th>Keterangan</th></tr></thead><tbody>'+(A.map(l=>'<tr><td class="tl">'+fmt(l.at)+'</td><td>'+esc(l.act)+'</td><td>'+(l.no?'<b>'+esc(l.no)+'</b> / '+esc(l.rev):'')+'</td><td>'+esc(l.who)+'</td><td>'+esc(l.note)+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">Belum ada aktivitas.</td></tr>')+'</tbody>'}
+ [...TSEL].forEach(i=>{const p=P.find(x=>x.id===i);if(!p||!dn(p.doc).id)TSEL.delete(i)});   // pilihan hanya untuk salinan yang gambarnya masih ada
+ $('#log').innerHTML=th+'<tbody>'+(r.map(row).join('')||'<tr><td colspan="8" class="empty">Belum ada catatan cetak.</td></tr>')+'</tbody>';
+ $('#alog').innerHTML='<thead><tr><th>Waktu</th><th>Aktivitas</th><th>Gambar</th><th>Oleh</th><th>Keterangan</th></tr></thead><tbody>'+(A.map(l=>'<tr><td class="tl">'+fmt(l.at)+'</td><td>'+esc(l.act)+'</td><td>'+(l.no?'<b>'+esc(l.no)+'</b> / '+esc(l.rev):'')+'</td><td>'+esc(l.who)+'</td><td>'+esc(l.note)+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">Belum ada aktivitas.</td></tr>')+'</tbody>';tmSync()}
 $('#lq').oninput=logs;
+/* ---------- transmittal bukti cetak: tombol, dialog, dan pembuatan PDF (v3.8) ---------- */
+function tmSync(){
+ const l=[...TSEL].map(i=>P.find(p=>p.id===i)).filter(Boolean),who=new Set(l.map(tkey)),b=$('#tmgo'),m=$('#tmmsg'),
+  msg=who.size>1?'Pilihan berisi '+who.size+' pencetak. Satu transmittal hanya untuk satu pencetak.':l.length>TRMAX?'Maksimal '+TRMAX+' salinan dalam satu transmittal.':'';
+ b.disabled=!l.length||!!msg;b.textContent='Buat transmittal'+(l.length?' ('+l.length+')':'');m.textContent=msg;m.hidden=!msg;
+ const cs=$$('#log input[data-t]'),n=cs.filter(c=>TSEL.has(c.dataset.t)).length,a=$('#log input[data-tall]');
+ if(a){a.checked=!!cs.length&&n===cs.length;a.indeterminate=n>0&&n<cs.length}}
+let tdBusy=false;
+async function mkTransmittal(ids){
+ if(tdBusy||!ids.length||!isEng())return;tdBusy=true;
+ $('#tds').textContent=ids.length+' salinan';$('#tdr').innerHTML='<p class="mu">Menyiapkan transmittal dan memeriksa keutuhan catatan cetak</p>';
+ if(!$('#td').open)$('#td').showModal();
+ try{
+  const r=await api('transmittal',{ids}),u8=await trPdf(r),u=URL.createObjectURL(new Blob([u8],{type:'application/pdf'})),
+   fn=('Transmittal_'+r.no+'_'+r.who).replace(/[^\w.\-]/g,'_')+'.pdf';
+  $('#tds').textContent=r.no+' · '+r.items.length+' salinan · '+r.who;
+  $('#tdr').innerHTML='<p style="margin:14px 0 0"><b>Transmittal siap.</b> <span class="mu">Penerbitan tercatat di log atas nama '+esc(r.by)+'.</span></p>'
+   +(r.ds?'':'<p class="mu" style="margin:8px 0 0;color:var(--wr)">Tanda tangan digital '+esc(r.who)+' belum terisi di kolom Digital Sign (Master Karyawan), jadi QR tidak dibuat. Isi kolom itu lalu buat transmittal lagi.</p>')
+   +'<div class="row" style="margin-top:10px"><a class="btn ok" href="'+u+'" target="_blank" rel="noopener">Buka dan cetak</a> <a class="btn" href="'+u+'" download="'+esc(fn)+'">Unduh PDF</a></div>';
+  if(!$('#td').open)$('#td').showModal()}
+ catch(e){if($('#td').open)$('#td').close();toast(e.message==='Aksi tidak dikenal'?'Server belum versi 3.8. Pasang Code.gs v3.8 lalu Deploy versi baru.':(e.message||'Gagal membuat transmittal'),1)}
+ finally{tdBusy=false}}
+$('#log').addEventListener('change',e=>{
+ const a=e.target.closest('input[data-tall]');
+ if(a){$$('#log input[data-t]').forEach(c=>{c.checked=a.checked;a.checked?TSEL.add(c.dataset.t):TSEL.delete(c.dataset.t)});tmSync();return}
+ const c=e.target.closest('input[data-t]');if(!c)return;c.checked?TSEL.add(c.dataset.t):TSEL.delete(c.dataset.t);tmSync()});
+$('#log').addEventListener('click',e=>{const b=e.target.closest('button[data-tm]');if(b)mkTransmittal([b.dataset.tm])});
+$('#tmgo').onclick=()=>{if(TSEL.size)mkTransmittal([...TSEL])};
+$('#tdc').onclick=()=>$('#td').close();
+/* ---------- transmittal: bukti cetak yang dibuat otomatis dari catatan cetak (v3.8) ---------- */
+// Data dari server (aksi "transmittal"): nomor tetap, pencetak, tautan Digital Sign (kolom I Master Karyawan) dan daftar salinan.
+// Tanda tangan pencetak = QR dari tautan itu. PDF dibuat di perangkat; tidak ada file yang disimpan di Drive.
+async function trPdf(r){
+ const{rgb,StandardFonts}=PDFLib,pdf=await PDFLib.PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica),fb=await pdf.embedFont(StandardFonts.HelveticaBold),
+  t=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u00a0\u202f]/g,' ').replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x20-\x7E]/g,'?'),
+  navy=rgb(.11,.18,.56),blk=rgb(.05,.08,.21),gry=rgb(.4,.43,.52),ln=rgb(.8,.83,.92),wh=rgb(1,1,1),bg=rgb(.95,.97,1),
+  grn=rgb(.07,.47,.29),teal=rgb(.05,.42,.52),amb=rgb(.75,.36,.02),
+  W=595.28,H=841.89,M=40,CW=W-2*M,BOT=M+24;
+ let logo=null;try{logo=await pdf.embedPng(unb64(LOGO.slice(LOGO.indexOf(',')+1)))}catch(e){}
+ let pg,y;
+ const rc=(x,yy,w,h,c,b)=>pg.drawRectangle(b?{x,y:yy,width:w,height:h,color:c,borderColor:b,borderWidth:.6}:{x,y:yy,width:w,height:h,color:c}),
+  tx=(s,x,yy,z,ft,c)=>pg.drawText(t(s),{x,y:yy,size:z,font:ft||f,color:c||blk}),
+  rt=(s,xr,yy,z,ft,c)=>tx(s,xr-(ft||f).widthOfTextAtSize(t(s),z),yy,z,ft,c),
+  hl=(x1,x2,yy,c,th)=>pg.drawLine({start:{x:x1,y:yy},end:{x:x2,y:yy},thickness:th||.6,color:c||ln}),
+  // bungkus teks menjadi paling banyak mx baris; kelebihannya dipotong dengan "..."
+  wrap=(ft,s,z,w,mx)=>{const L=[];let c='';
+   for(let wd of t(s).split(/\s+/).filter(Boolean)){
+    while(ft.widthOfTextAtSize(wd,z)>w){let k=wd.length;while(k>1&&ft.widthOfTextAtSize(wd.slice(0,k),z)>w)k--;if(c){L.push(c);c=''}L.push(wd.slice(0,k));wd=wd.slice(k)}
+    if(!wd)continue;
+    const x=c?c+' '+wd:wd;if(ft.widthOfTextAtSize(x,z)<=w)c=x;else{L.push(c);c=wd}}
+   if(c)L.push(c);
+   if(L.length>mx){L.length=mx;let l=L[mx-1];while(l.length>1&&ft.widthOfTextAtSize(l+'...',z)>w)l=l.slice(0,-1);L[mx-1]=l+'...'}
+   return L},
+  one=(ft,s,z,w)=>wrap(ft,s,z,w,1)[0]||'',
+  head=first=>{
+   if(first){
+    if(logo)pg.drawImage(logo,{x:M,y:H-M-31,width:31*520/129,height:31});
+    tx('PT MURINDA SENTRA BAJA',M,H-M-45,9,fb,navy);tx('Engineering - Document Control',M,H-M-56,8,f,gry);
+    rt('TRANSMITTAL',W-M,H-M-17,23,fb,navy);rt('Bukti Cetak Gambar Kerja Terkendali',W-M,H-M-32,9,f,gry);
+    hl(M,W-M,H-M-66,navy,1.6);y=H-M-84}
+   else{
+    if(logo)pg.drawImage(logo,{x:M,y:H-M-19,width:19*520/129,height:19});
+    rt('Transmittal '+r.no+' (lanjutan)',W-M,H-M-12,9,fb,navy);hl(M,W-M,H-M-26,navy,1.2);y=H-M-42}},
+  np=first=>{pg=pdf.addPage([W,H]);head(first)},
+  need=h=>{if(y-h<BOT)np(false)};
+
+ // ---- kepala dokumen dan identitas ----
+ np(true);
+ const tg=wib(r.at),
+  L=[['No. Transmittal',r.no],['Tanggal terbit',tg.d+', '+tg.h],['Diterbitkan oleh',r.by],['Jumlah salinan',r.items.length+' salinan']],
+  R=[['Pencetak',r.who],['ID Karyawan',r.uid||'-'],['Jabatan',r.jab||'-'],['Departemen',r.dept||'-']],
+  bh=4*14+14,cx=M+CW/2+6,lw=76;
+ rc(M,y-bh,CW,bh,bg,ln);
+ L.forEach((x,i)=>{const yy=y-17-i*14;tx(x[0],M+10,yy,8,f,gry);tx(one(fb,x[1],8.6,CW/2-lw-26),M+10+lw,yy,8.6,fb)});
+ R.forEach((x,i)=>{const yy=y-17-i*14;tx(x[0],cx+4,yy,8,f,gry);tx(one(fb,x[1],8.6,W-M-(cx+4+lw)-10),cx+4+lw,yy,8.6,fb)});
+ y-=bh+18;
+ tx('PERIHAL',M,y,8,fb,navy);y-=13;
+ wrap(f,'Dengan ini dinyatakan bahwa salinan gambar kerja pada daftar di bawah telah dicetak melalui Sistem Kontrol Gambar Kerja A3 PT Murinda Sentra Baja atas nama '+r.who+' dan tercatat sebagai salinan terkendali. Setiap salinan dicetak dari revisi yang berlaku (aktif) pada saat pencetakan. Bila revisi gambar diganti atau dicabut, salinan wajib diserahkan kembali ke Engineering untuk ditarik.',8.6,CW,8).forEach(s=>{tx(s,M,y,8.6);y-=12});
+ y-=8;
+
+ // ---- tabel salinan ----
+ const C=[['No',24],['Gambar',148],['Rev',32],['Rilis',70],['Salinan',44],['Waktu cetak',82]];C.push(['Keperluan',CW-C.reduce((a,c)=>a+c[1],0)]);
+ const th=()=>{rc(M,y-18,CW,18,navy);let x=M;C.forEach(c=>{tx(c[0],x+5,y-12,7.6,fb,wh);x+=c[1]});y-=18};
+ need(18+30);th();
+ r.items.forEach((it,i)=>{
+  const w=C.map(c=>c[1]-9),pc=wib(it.at),fi=it.rel==='fi',
+   cells=[
+    [{s:String(i+1),ft:fb,z:8}],
+    wrap(fb,it.no,8.6,w[1],2).map(s=>({s,ft:fb,z:8.6})).concat(it.title&&it.title!==it.no?wrap(f,it.title,7,w[1],2).map(s=>({s,ft:f,z:7,c:gry})):[],it.proj?wrap(f,it.proj,6.8,w[1],1).map(s=>({s,ft:f,z:6.8,c:gry})):[]),
+    [{s:String(it.rev),ft:fb,z:8.6}],
+    (fi?['FOR','INFORMATION']:['FOR','CONSTRUCTION']).map(s=>({s,ft:fb,z:6.8,c:fi?teal:grn})),
+    [{s:'No. '+it.n,ft:fb,z:8.6}],
+    [{s:pc.d,ft:f,z:7.8},{s:pc.h,ft:f,z:7.8,c:gry}],
+    wrap(f,it.purpose||'-',7.6,w[6],3).map(s=>({s,ft:f,z:7.6}))],
+   rh=Math.max(...cells.map(c=>c.reduce((a,l)=>a+l.z*1.32,0)))+10;
+  if(y-rh<BOT){np(false);th()}
+  if(i%2)rc(M,y-rh,CW,rh,bg);
+  let x=M;cells.forEach((c,j)=>{let yy=y-5;c.forEach(l=>{yy-=l.z*1.32;tx(l.s,x+5,yy+l.z*.3,l.z,l.ft,l.c)});x+=C[j][1]});
+  hl(M,W-M,y-rh,ln);y-=rh});
+ y-=12;
+ if(r.vf){need(16);tx('Catatan cetak dan data gambar sudah diperiksa sistem saat transmittal ini diterbitkan: tanda tangan data cocok (utuh).',M,y,7.4,f,grn);y-=14}
+
+ // ---- tanda tangan: QR dari kolom Digital Sign pencetak ----
+ const bw=Math.round((CW-14)*.58),bx2=M+bw+14,bw2=CW-bw-14,bh2=138;
+ need(bh2+12);y-=4;
+ rc(M,y-bh2,bw,bh2,wh,ln);tx('PENCETAK / PEMEGANG SALINAN',M+10,y-15,7.6,fb,navy);hl(M+10,M+bw-10,y-21,ln);
+ let x0=M+12;
+ if(r.ds){
+  const q=qrcode(0,'M');q.addData(r.ds);q.make();
+  const N=q.getModuleCount(),sz=Math.max(80,Math.min(92,N*2.6)),c=sz/N,qx=M+14,qy=y-30-sz;
+  rc(qx-4,qy-4,sz+8,sz+8,wh,ln);
+  for(let a=0;a<N;a++){let j=0;while(j<N){if(q.isDark(a,j)){let k=j;while(k<N&&q.isDark(a,k))k++;rc(qx+j*c,qy+sz-(a+1)*c,(k-j)*c+.15,c+.15,blk);j=k}else j++}}
+  x0=qx+sz+18}
+ const tw=M+bw-10-x0;let yy=y-36;
+ wrap(fb,r.who,10.5,tw,2).forEach(s=>{tx(s,x0,yy,10.5,fb);yy-=13});
+ if(r.jab)wrap(f,r.jab,8.2,tw,2).forEach(s=>{tx(s,x0,yy,8.2,f,gry);yy-=11});
+ if(r.dept)wrap(f,r.dept,8.2,tw,1).forEach(s=>{tx(s,x0,yy,8.2,f,gry);yy-=11});
+ yy-=6;
+ if(r.ds){tx('Tanda tangan digital',x0,yy,7.4,fb,navy);yy-=10;wrap(f,'Scan QR untuk memverifikasi tanda tangan digital pencetak ini.',7,tw,3).forEach(s=>{tx(s,x0,yy,7,f,gry);yy-=9})}
+ else{tx('TANDA TANGAN DIGITAL BELUM TERDAFTAR',x0,yy,7.2,fb,amb);yy-=10;wrap(f,'Kolom Digital Sign pencetak di Master Karyawan belum terisi, sehingga QR tidak dapat dibuat.',7,tw,4).forEach(s=>{tx(s,x0,yy,7,f,gry);yy-=9})}
+ rc(bx2,y-bh2,bw2,bh2,wh,ln);tx('DITERBITKAN OLEH (ENGINEERING)',bx2+10,y-15,7.6,fb,navy);hl(bx2+10,bx2+bw2-10,y-21,ln);
+ let y2=y-38;
+ wrap(fb,r.by,10.5,bw2-20,2).forEach(s=>{tx(s,bx2+10,y2,10.5,fb);y2-=13});
+ if(r.byJ)wrap(f,r.byJ,8.2,bw2-20,1).forEach(s=>{tx(s,bx2+10,y2,8.2,f,gry);y2-=11});
+ y2-=8;tx('Tanggal terbit',bx2+10,y2,7.4,f,gry);y2-=10;tx(tg.d+', '+tg.h,bx2+10,y2,8.4,fb);y2-=16;
+ wrap(f,'Dokumen ini dibuat otomatis oleh sistem dari catatan cetak yang tersimpan di server.',7,bw2-20,3).forEach(s=>{tx(s,bx2+10,y2,7,f,gry);y2-=9});
+ y-=bh2;
+
+ // ---- kaki halaman ----
+ const ps=pdf.getPages();
+ ps.forEach((p,i)=>{pg=p;hl(M,W-M,M+10,ln);tx('Dibuat otomatis oleh Sistem Kontrol Gambar Kerja A3  |  '+r.no,M,M-2,7,f,gry);rt('Halaman '+(i+1)+' dari '+ps.length,W-M,M-2,7,f,gry)});
+ pdf.setTitle(t('Transmittal '+r.no));pdf.setAuthor(t(r.by));pdf.setSubject(t('Bukti cetak gambar kerja - '+r.who));pdf.setCreator('Kontrol Gambar Kerja A3');
+ return pdf.save()}
+
 /* ---------- penarikan salinan gambar yang sudah digantikan atau dicabut ---------- */
 const RTL={ditarik:['Ditarik dan diarsipkan',''],dimusnahkan:['Dimusnahkan','menunggu'],dipertahankan:['Dipertahankan sementara','digantikan'],hilang:['Hilang','cabut']},rtSel=new Set(),
  rtOpenP=p=>!p.ret||p.ret==='dipertahankan',rtAll=()=>P.map(p=>({p,d:dn(p.doc)})).filter(x=>x.d.status==='digantikan'||x.d.status==='cabut');
